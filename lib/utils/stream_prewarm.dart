@@ -3,6 +3,7 @@ import 'dart:io';
 
 import '../models/video_settings.dart';
 import '../models/webdav_stream.dart';
+import '../services/rust_core_service.dart';
 
 /// How long the caller may wait for the metadata warm-up before playback
 /// proceeds anyway.
@@ -120,6 +121,29 @@ Future<void> prewarmSeekTarget(
       : 0;
   final start = offset.clamp(0, totalSize - 1);
   final end = (start + bytes - 1).clamp(start, totalSize - 1);
+
+  // Prefer the Rust cache: prefetching blocks there is exactly what the proxy
+  // stream will look up when libmpv reads the same range, so the bytes survive
+  // the seek instead of being thrown away.
+  final accountId = source.accountId;
+  final remotePath = source.remotePath;
+  if (accountId.isNotEmpty && remotePath.isNotEmpty) {
+    try {
+      if (isCurrent != null && !isCurrent()) return;
+      final reply = await RustCoreService.runOffMain(
+        () => RustCoreService.proxyPrefetch(
+          accountId: accountId,
+          remotePath: remotePath,
+          size: totalSize,
+          start: start,
+          end: end,
+        ),
+      ).timeout(budget);
+      if (reply != null && !reply.startsWith('error:')) return;
+    } catch (_) {
+      // Fall through to the HTTP warm-up below.
+    }
+  }
 
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 3);
   try {

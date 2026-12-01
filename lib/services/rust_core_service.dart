@@ -110,6 +110,12 @@ typedef _ProxyRegAccountNative = ffi.Pointer<Utf8> Function(
 typedef _ProxyRegAccountDart = ffi.Pointer<Utf8> Function(
     ffi.Pointer<Utf8>, ffi.Pointer<Utf8>, ffi.Pointer<Utf8>, int);
 
+// wdmm_proxy_prefetch(account_id, remote_path, size, start, end) → FfiString
+typedef _ProxyPrefetchNative = ffi.Pointer<Utf8> Function(ffi.Pointer<Utf8>,
+    ffi.Pointer<Utf8>, ffi.Uint64, ffi.Int64, ffi.Int64);
+typedef _ProxyPrefetchDart = ffi.Pointer<Utf8> Function(
+    ffi.Pointer<Utf8>, ffi.Pointer<Utf8>, int, int, int);
+
 /// Rust FFI bridge to WDMM-core via wdmm-ffi.
 ///
 /// Dart services remain **source of truth** until the full DB cutover in
@@ -2888,6 +2894,68 @@ class RustCoreService {
       calloc.free(path);
       if (name != null) calloc.free(namePtr);
     }
+  }
+
+  // ── Proxy byte-range cache ───────────────────────────────────────────────
+  //
+  // [proxyPrefetch] fills the Rust cache that proxied streams read through, so
+  // a seek target is already in memory when libmpv asks for it. Both entries
+  // are optional: an older `libwdmm_ffi.so` leaves them null.
+
+  static _ProxyPrefetchDart? _proxyPrefetch;
+  static _NoArgToStrDart? _proxyCacheStats;
+  static bool _proxyCacheSymbolsLoaded = false;
+
+  static void _loadProxyCacheSymbolsSafe() {
+    if (_proxyCacheSymbolsLoaded) return;
+    final lib = _tryLib;
+    if (lib == null) return;
+    try {
+      _proxyPrefetch = lib
+          .lookup<ffi.NativeFunction<_ProxyPrefetchNative>>(
+              'wdmm_proxy_prefetch')
+          .asFunction();
+      _proxyCacheStats = lib
+          .lookup<ffi.NativeFunction<_NoArgToStrNative>>(
+              'wdmm_proxy_cache_stats')
+          .asFunction();
+      _proxyCacheSymbolsLoaded = true;
+    } catch (e) {
+      debugPrint('[RustCore] proxy cache symbol lookup failed (non-fatal): $e');
+    }
+  }
+
+  /// Prefetch `[start, end]` of an account file into the proxy range cache.
+  ///
+  /// Returns the `ok:<blocks>` reply, or null when the symbol is unavailable.
+  static String? proxyPrefetch({
+    required String accountId,
+    required String remotePath,
+    required int size,
+    required int start,
+    required int end,
+  }) {
+    if (!_ensureSymbols()) return null;
+    _loadProxyCacheSymbolsSafe();
+    final fn = _proxyPrefetch;
+    if (fn == null) return null;
+    final account = accountId.toNativeUtf8();
+    final path = remotePath.toNativeUtf8();
+    try {
+      return _readAndFreeString(fn(account, path, size, start, end));
+    } finally {
+      calloc.free(account);
+      calloc.free(path);
+    }
+  }
+
+  /// JSON counters of the proxy byte-range cache, or null when unavailable.
+  static String? proxyCacheStats() {
+    if (!_ensureSymbols()) return null;
+    _loadProxyCacheSymbolsSafe();
+    final fn = _proxyCacheStats;
+    if (fn == null) return null;
+    return _readAndFreeString(fn());
   }
 
   // ── Wave D — Manga FFI ───────────────────────────────────────────────────
