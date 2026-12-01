@@ -19,19 +19,21 @@ class VideoSettingsScreen extends StatefulWidget {
 }
 
 class _VideoSettingsScreenState extends State<VideoSettingsScreen> {
-  late final TextEditingController _bufferController;
+  late double _bufferMb = SettingsService.defaultVideoBufferMb.toDouble();
+  late double _readAheadSecs =
+      SettingsService.defaultVideoReadAheadSeconds.toDouble();
   late final TextEditingController _depthController;
   late final TextEditingController _subtitleSubdirController;
 
   @override
   void initState() {
     super.initState();
-    _bufferController = TextEditingController();
     _depthController = TextEditingController();
     _subtitleSubdirController = TextEditingController();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final settings = context.read<SettingsService>();
-      _bufferController.text = '${settings.videoBufferSizeMb}';
+      _bufferMb = settings.videoBufferSizeMb.toDouble();
+      _readAheadSecs = settings.videoReadAheadSeconds.toDouble();
       _depthController.text = '${settings.videoPlaylistMaxDepth}';
       _subtitleSubdirController.text = settings.videoSubtitleSubdir;
     });
@@ -39,7 +41,6 @@ class _VideoSettingsScreenState extends State<VideoSettingsScreen> {
 
   @override
   void dispose() {
-    _bufferController.dispose();
     _depthController.dispose();
     _subtitleSubdirController.dispose();
     super.dispose();
@@ -60,14 +61,27 @@ class _VideoSettingsScreenState extends State<VideoSettingsScreen> {
         .videoSubtitleSubdir;
   }
 
-  Future<void> _applyBuffer() async {
-    final mb = int.tryParse(_bufferController.text.trim());
-    if (mb == null) return;
+  Future<void> _applyBuffer(int mb) async {
     await context.read<SettingsService>().setVideoBufferSizeMb(mb);
     if (!mounted) return;
-    _bufferController.text =
-        '${context.read<SettingsService>().videoBufferSizeMb}';
+    setState(
+      () => _bufferMb = context
+          .read<SettingsService>()
+          .videoBufferSizeMb
+          .toDouble(),
+    );
     AppSnack.show(context, AppLocalizations.of(context)!.videoBufferSaved);
+  }
+
+  Future<void> _applyReadAhead(int seconds) async {
+    await context.read<SettingsService>().setVideoReadAheadSeconds(seconds);
+    if (!mounted) return;
+    setState(
+      () => _readAheadSecs = context
+          .read<SettingsService>()
+          .videoReadAheadSeconds
+          .toDouble(),
+    );
   }
 
   Future<void> _applyDepth() async {
@@ -172,29 +186,49 @@ class _VideoSettingsScreenState extends State<VideoSettingsScreen> {
               ),
             ),
           ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final preset in SettingsService.videoBufferPresets)
+                ChoiceChip(
+                  label: Text('$preset MB'),
+                  selected: settings.videoBufferSizeMb == preset,
+                  onSelected: (_) {
+                    setState(() => _bufferMb = preset.toDouble());
+                    _applyBuffer(preset);
+                  },
+                ),
+            ],
+          ),
           Row(
             children: [
-              SizedBox(
-                width: 140,
-                child: TextField(
-                  controller: _bufferController,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    isDense: true,
-                    labelText: AppLocalizations.of(context)!.videoBufferInput,
-                    border: const OutlineInputBorder(),
+              Expanded(
+                child: Slider(
+                  min: SettingsService.minVideoBufferMb.toDouble(),
+                  max: SettingsService.maxVideoBufferMb.toDouble(),
+                  divisions:
+                      SettingsService.maxVideoBufferMb -
+                      SettingsService.minVideoBufferMb,
+                  value: _bufferMb.clamp(
+                    SettingsService.minVideoBufferMb.toDouble(),
+                    SettingsService.maxVideoBufferMb.toDouble(),
                   ),
-                  onEditingComplete: _applyBuffer,
+                  label: '${_bufferMb.round()} MB',
+                  onChanged: (v) => setState(() => _bufferMb = v),
+                  onChangeEnd: (v) => _applyBuffer(v.round()),
                 ),
               ),
-              const SizedBox(width: 12),
-              FilledButton.tonal(
-                onPressed: _applyBuffer,
-                child: Text(AppLocalizations.of(context)!.apply),
+              SizedBox(
+                width: 72,
+                child: Text(
+                  '${_bufferMb.round()} MB',
+                  textAlign: TextAlign.end,
+                ),
               ),
             ],
           ),
-          const Divider(height: 40),
+          const SizedBox(height: 16),
           Text(
             AppLocalizations.of(context)!.videoReadAhead,
             style: Theme.of(context).textTheme.titleMedium
@@ -208,6 +242,23 @@ class _VideoSettingsScreenState extends State<VideoSettingsScreen> {
             ),
           ),
           const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final preset in SettingsService.videoReadAheadPresets)
+                ChoiceChip(
+                  label: Text(
+                    AppLocalizations.of(context)!.videoReadAheadValue(preset),
+                  ),
+                  selected: settings.videoReadAheadSeconds == preset,
+                  onSelected: (_) {
+                    setState(() => _readAheadSecs = preset.toDouble());
+                    _applyReadAhead(preset);
+                  },
+                ),
+            ],
+          ),
           Row(
             children: [
               Expanded(
@@ -217,11 +268,15 @@ class _VideoSettingsScreenState extends State<VideoSettingsScreen> {
                   divisions:
                       SettingsService.maxVideoReadAheadSeconds -
                       SettingsService.minVideoReadAheadSeconds,
-                  value: settings.videoReadAheadSeconds.toDouble(),
+                  value: _readAheadSecs.clamp(
+                    SettingsService.minVideoReadAheadSeconds.toDouble(),
+                    SettingsService.maxVideoReadAheadSeconds.toDouble(),
+                  ),
                   label: AppLocalizations.of(
                     context,
-                  )!.videoReadAheadValue(settings.videoReadAheadSeconds),
-                  onChanged: (v) => settings.setVideoReadAheadSeconds(v.round()),
+                  )!.videoReadAheadValue(_readAheadSecs.round()),
+                  onChanged: (v) => setState(() => _readAheadSecs = v),
+                  onChangeEnd: (v) => _applyReadAhead(v.round()),
                 ),
               ),
               SizedBox(
@@ -229,7 +284,7 @@ class _VideoSettingsScreenState extends State<VideoSettingsScreen> {
                 child: Text(
                   AppLocalizations.of(
                     context,
-                  )!.videoReadAheadValue(settings.videoReadAheadSeconds),
+                  )!.videoReadAheadValue(_readAheadSecs.round()),
                   textAlign: TextAlign.end,
                 ),
               ),

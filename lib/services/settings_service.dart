@@ -187,6 +187,7 @@ class SettingsService extends ChangeNotifier {
   static const int minVideoBufferMb = VideoBufferSettings.minMb;
   static const int maxVideoBufferMb = VideoBufferSettings.maxMb;
   static const int defaultVideoBufferMb = VideoBufferSettings.defaultMb;
+  static const List<int> videoBufferPresets = VideoBufferSettings.presets;
 
   /// libmpv `demuxer-readahead-secs` clamp [1 s, 60 s]; default 5 s.
   static const int minVideoReadAheadSeconds =
@@ -195,6 +196,8 @@ class SettingsService extends ChangeNotifier {
       VideoReadAheadSettings.maxSeconds;
   static const int defaultVideoReadAheadSeconds =
       VideoReadAheadSettings.defaultSeconds;
+  static const List<int> videoReadAheadPresets =
+      VideoReadAheadSettings.presets;
 
   /// In-process Rust proxy byte-range cache budget, in MB.
   static const int minProxyCacheMb = ProxyCacheSettings.minMb;

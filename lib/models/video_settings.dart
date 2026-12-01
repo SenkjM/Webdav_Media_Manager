@@ -11,6 +11,9 @@ abstract final class VideoBufferSettings {
   static const int maxMb = 512;
   static const int defaultMb = 64;
 
+  /// Preset chips next to the slider.
+  static const List<int> presets = [32, 64, 128, 256];
+
   /// Bytes handed to `PlayerConfiguration.bufferSize`.
   static int bytesFor(int mb) => clamp(mb) * 1024 * 1024;
 
@@ -71,6 +74,9 @@ abstract final class VideoReadAheadSettings {
   static const int minSeconds = 1;
   static const int maxSeconds = 60;
   static const int defaultSeconds = 5;
+
+  /// Preset chips next to the slider.
+  static const List<int> presets = [1, 5, 10, 30];
 
   static int clampSeconds(int seconds) {
     if (seconds < minSeconds) return minSeconds;

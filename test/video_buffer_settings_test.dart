@@ -33,6 +33,8 @@ void main() {
     expect(VideoReadAheadSettings.clampSeconds(60), 60);
     expect(VideoReadAheadSettings.clampSeconds(999), 60);
     expect(SettingsService.defaultVideoReadAheadSeconds, 5);
+    expect(VideoReadAheadSettings.presets, [1, 5, 10, 30]);
+    expect(VideoBufferSettings.presets, [32, 64, 128, 256]);
   });
 
   test('proxy cache budget clamps to 64..8192 MB with the documented presets', () {

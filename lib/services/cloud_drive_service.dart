@@ -507,6 +507,12 @@ class CloudDriveService extends ChangeNotifier {
   }
 
   /// 异步流式源：driver.get() → 直链 + 头；后缀判定与 WebDAV 版一致。
+  /// TEMPORARY A/B switch: direct-link videos currently bypass the local
+  /// proxy so the libmpv read-ahead setting can be measured on its own.
+  /// MustProxy drivers (crypt) still need the proxy and keep using it.
+  /// Flip to `true` to route direct-link videos through the proxy again.
+  static bool get proxyDirectLinkVideoEnabled => false;
+
   Future<WebDavStreamSource?> resolveStreamSource({
     required String remotePath,
     required String name,
@@ -540,7 +546,15 @@ class CloudDriveService extends ChangeNotifier {
         size: item.size,
       );
     }
-    // 直链驱动：视频同样经本机 Rust 代理播放。
+    // TEMPORARY A/B switch: direct-link videos bypass the local proxy so the
+    // libmpv read-ahead setting can be measured on its own. MustProxy drivers
+    // (crypt) still go through the proxy — they cannot play without it.
+    // Flip back to `true` once the experiment is done.
+
+
+    // 直链驱动：正常时视频同样经本机 Rust 代理播放（见下面的历史测量）。
+    // 目前 proxyDirectLinkVideoEnabled=false，直链视频暂时直连，用于单独
+    // 评估 libmpv 预读时长；代理路径保留，改回 true 即恢复。
     //
     // libmpv 的 demuxer 只读小块（实测 8–32 KiB）。同一 NAS 文件上按 Range
     // 读取的吞吐：8 KiB 0.6 MiB/s、32 KiB 1.9、64 KiB 5.7、1 MiB 44、
@@ -550,7 +564,9 @@ class CloudDriveService extends ChangeNotifier {
     // 走本地代理后，libmpv 的小 Range 由 Rust 按 1 MiB 块向 NAS 取并留在
     // 字节缓存里，本地命中是内存拷贝；seek 预取也直接预热这份缓存。
     // 音频/字幕仍用直链（音频码率低，小请求足够）。
-    if (streamKind == StreamKind.video && item.size > 0) {
+    if (proxyDirectLinkVideoEnabled &&
+        streamKind == StreamKind.video &&
+        item.size > 0) {
       return _proxyStreamSource(
         accountId: accountId,
         remotePath: remotePath,
