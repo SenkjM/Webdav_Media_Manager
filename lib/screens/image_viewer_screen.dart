@@ -530,10 +530,12 @@ class _ImageViewerScreenState extends State<ImageViewerScreen> {
     if (!mounted || _disposed) return;
     final size = MediaQuery.sizeOf(context);
     final dpr = MediaQuery.devicePixelRatioOf(context);
+    // Width-keyed for the same reason as [imageFileForPage]; matching the
+    // widget's cacheWidth means the pre-decoded bitmap is reused instead of
+    // decoded twice.
     final provider = ResizeImage(
       FileImage(file),
       width: (size.width * dpr).round().clamp(1, 8192),
-      height: (size.height * dpr).round().clamp(1, 8192),
     );
     unawaited(() async {
       try {
@@ -1025,8 +1027,12 @@ class _ImageViewerScreenState extends State<ImageViewerScreen> {
     final local = current == null ? null : _localById[current.id];
     final file = local == null ? null : File(local);
     final dpr = mq.devicePixelRatio;
-    final cacheW = (mq.size.width * dpr).round().clamp(1, 8192);
-    final cacheH = (mq.size.height * dpr).round().clamp(1, 8192);
+    // Decode by width only. Passing `cacheWidth` *and* `cacheHeight` to
+    // `Image` resizes the bitmap to exactly that box (the codec does not keep
+    // the aspect ratio), so every page came out screen-shaped and the reader
+    // then squeezed it into the viewport — the vertical stretch users see.
+    // A width-keyed decode keeps the source ratio; `BoxFit` does the fitting.
+    final decodeWidth = (mq.size.width * dpr).round().clamp(1, 8192);
     final fit = _fit == SettingsService.imageFitCover
         ? BoxFit.cover
         : BoxFit.contain;
@@ -1053,14 +1059,10 @@ class _ImageViewerScreenState extends State<ImageViewerScreen> {
                 ),
               )
             else if (_error == null && file != null && file.existsSync())
-              Image.file(
+              imageFileForPage(
                 file,
                 fit: fit,
-                width: double.infinity,
-                height: double.infinity,
-                cacheWidth: cacheW,
-                cacheHeight: cacheH,
-                gaplessPlayback: true,
+                decodeWidth: decodeWidth,
                 errorBuilder: (_, error, _) {
                   final message = error.toString();
                   WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1205,4 +1207,29 @@ class _ImageViewerScreenState extends State<ImageViewerScreen> {
       ),
     );
   }
+}
+
+/// The single page bitmap widget for [ImageViewerScreen].
+///
+/// Decoding is keyed by [decodeWidth] only. `Image(cacheWidth:, cacheHeight:)`
+/// asks the codec for an exact width *and* height, which drops the source
+/// aspect ratio; the reader would then render that stretched bitmap.
+/// Width-keyed decoding plus [BoxFit.contain]/[BoxFit.cover] keeps pages true
+/// to their source proportions.
+@visibleForTesting
+Image imageFileForPage(
+  File file, {
+  required BoxFit fit,
+  required int decodeWidth,
+  required ImageErrorWidgetBuilder errorBuilder,
+}) {
+  return Image.file(
+    file,
+    fit: fit,
+    width: double.infinity,
+    height: double.infinity,
+    cacheWidth: decodeWidth,
+    gaplessPlayback: true,
+    errorBuilder: errorBuilder,
+  );
 }
