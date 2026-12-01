@@ -332,6 +332,8 @@ class MusicAudioHandler extends BaseAudioHandler with SeekHandler {
 
   void _onPosition(Duration raw) {
     if (_gateEvents || _mode != AudioHandlerMode.music) return;
+    // Late position ticks from a stopped player must not republish state.
+    if (_index < 0 && mediaItem.value == null) return;
     final rel = _clipRelative(raw);
     _positionController.add(rel);
     playbackState.add(playbackState.value.copyWith(updatePosition: rel));
@@ -561,6 +563,10 @@ class MusicAudioHandler extends BaseAudioHandler with SeekHandler {
       return;
     }
     if (_gateEvents) return;
+    // Nothing loaded (e.g. late events from a player we just stopped) must not
+    // republish an idle state: each idle publish restarts the media session and
+    // re-posts the notification after it has been torn down.
+    if (_index < 0 && mediaItem.value == null) return;
     final playingNow = _player.state.playing;
     final AudioProcessingState proc;
     if (_index < 0) {
@@ -589,6 +595,7 @@ class MusicAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   void _broadcastVideoState() {
+    if (_gateEvents) return;
     final vp = _videoPlayer;
     if (_videoSuspended || _videoSource == null || vp == null) return;
     final playingNow = vp.state.playing;

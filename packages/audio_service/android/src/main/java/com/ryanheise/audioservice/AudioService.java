@@ -361,6 +361,15 @@ public class AudioService extends MediaBrowserServiceCompat {
     }
 
     public void stop() {
+        // Drop queued notification refreshes before cancelling: a late
+        // updateNotification() would otherwise re-post the notification after
+        // the service released it (the video-exit leak).
+        handler.removeCallbacksAndMessages(null);
+        notificationCreated = false;
+        processingState = AudioProcessingState.idle;
+        // A foreground-service notification cannot be cancelled with
+        // NotificationManager alone; leave the foreground state first.
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
         deactivateMediaSession();
         stopSelf();
     }
@@ -727,7 +736,7 @@ public class AudioService extends MediaBrowserServiceCompat {
     }
 
     private void updateNotification() {
-        if (notificationCreated) {
+        if (notificationCreated && processingState != AudioProcessingState.idle) {
             getNotificationManager().notify(NOTIFICATION_ID, buildNotification());
         }
     }
@@ -1215,3 +1224,5 @@ public class AudioService extends MediaBrowserServiceCompat {
         void onDestroy();
     }
 }
+
+
