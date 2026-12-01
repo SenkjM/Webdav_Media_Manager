@@ -3394,18 +3394,16 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get videoSeekPrewarm => '定位预取';
+  String get videoReadAhead => '预读时长';
 
   @override
-  String get videoSeekPrewarmHint => '拖动进度条定位前预取目标位置周围的数据，减少定位后的缓冲等待。0 表示关闭。';
+  String get videoReadAheadHint =>
+      'libmpv 在播放点之前保持缓冲的秒数（demuxer-readahead-secs）；实际可缓存的数据量还受上方「缓冲大小」上限约束。';
 
   @override
-  String videoSeekPrewarmValue(Object seconds) {
+  String videoReadAheadValue(Object seconds) {
     return '$seconds 秒';
   }
-
-  @override
-  String get videoSeekPrewarmOff => '关闭';
 
   @override
   String videoSubtitleSizeCurrent(Object max, Object min, Object size) {
@@ -3414,6 +3412,38 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get accountsSubtitle => '管理多服务器账号';
+
+  @override
+  String get localProxyTitle => '本地代理';
+
+  @override
+  String get localProxySubtitle => '视频播放的内置字节缓存';
+
+  @override
+  String get localProxyCacheSize => '缓存大小';
+
+  @override
+  String get localProxyCacheHint =>
+      '进程内所有账号/视频共用一个缓存，按 1 MiB 块 LRU 淘汰；调大能减少 seek 后的回源，调小可省内存。';
+
+  @override
+  String localProxyCacheCurrent(Object current, Object max, Object min) {
+    return '当前 $current MB（范围 $min–$max MB）';
+  }
+
+  @override
+  String localProxyUsage(Object budget, Object used) {
+    return '当前占用：$used / $budget';
+  }
+
+  @override
+  String get localProxyClear => '清理缓存';
+
+  @override
+  String get localProxyCleared => '本地代理缓存已清理';
+
+  @override
+  String get localProxySaved => '缓存大小已保存，立即生效';
 
   @override
   String get audioStreamingSubtitle => '预载窗口、同目录封面、搜索子目录';
@@ -8685,18 +8715,16 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String get videoSeekPrewarm => '定位預取';
+  String get videoReadAhead => '預讀時長';
 
   @override
-  String get videoSeekPrewarmHint => '拖動進度條定位前預取目標位置周圍的資料，減少定位後的緩衝等待。0 表示關閉。';
+  String get videoReadAheadHint =>
+      'libmpv 在播放點之前保持緩衝的秒數（demuxer-readahead-secs）；實際可快取的資料量仍受上方「緩衝大小」上限約束。';
 
   @override
-  String videoSeekPrewarmValue(Object seconds) {
+  String videoReadAheadValue(Object seconds) {
     return '$seconds 秒';
   }
-
-  @override
-  String get videoSeekPrewarmOff => '關閉';
 
   @override
   String videoSubtitleSizeCurrent(Object max, Object min, Object size) {
@@ -8705,6 +8733,38 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get accountsSubtitle => '管理多伺服器帳號';
+
+  @override
+  String get localProxyTitle => '本地代理';
+
+  @override
+  String get localProxySubtitle => '影片播放的內建位元組快取';
+
+  @override
+  String get localProxyCacheSize => '快取大小';
+
+  @override
+  String get localProxyCacheHint =>
+      '程序內所有帳號/影片共用一個快取，以 1 MiB 區塊 LRU 淘汰；調大能減少 seek 後的回源，調小可省記憶體。';
+
+  @override
+  String localProxyCacheCurrent(Object current, Object max, Object min) {
+    return '目前 $current MB（範圍 $min–$max MB）';
+  }
+
+  @override
+  String localProxyUsage(Object budget, Object used) {
+    return '目前佔用：$used / $budget';
+  }
+
+  @override
+  String get localProxyClear => '清理快取';
+
+  @override
+  String get localProxyCleared => '本地代理快取已清理';
+
+  @override
+  String get localProxySaved => '快取大小已儲存，立即生效';
 
   @override
   String get audioStreamingSubtitle => '預載視窗、同目錄封面、搜尋子目錄';

@@ -16,6 +16,7 @@ import '../models/music_library_backfill_root.dart';
 import '../models/music_stream.dart';
 import '../models/snack_duration.dart';
 import '../models/sync_interval.dart';
+import '../models/proxy_cache_settings.dart';
 import '../models/video_settings.dart';
 import '../utils/cover_image.dart';
 import '../utils/subtitle_sidecar.dart';
@@ -69,7 +70,8 @@ class SettingsService extends ChangeNotifier {
   static const _kVideoPipEnabled = 'video_pip_enabled';
   static const _kVideoHardwareDecoding = 'video_hardware_decoding';
   static const _kVideoBufferSizeMb = 'video_buffer_size_mb';
-  static const _kSeekPrewarmSeconds = 'seek_prewarm_seconds';
+  static const _kVideoReadAheadSeconds = 'video_readahead_seconds';
+  static const _kProxyCacheMb = 'proxy_cache_mb';
   static const _kVideoLongPressRate = 'video_long_press_rate';
   static const _kVideoLastRate = 'video_last_rate';
   static const _kVideoConfirmExit = 'video_confirm_exit';
@@ -186,11 +188,19 @@ class SettingsService extends ChangeNotifier {
   static const int maxVideoBufferMb = VideoBufferSettings.maxMb;
   static const int defaultVideoBufferMb = VideoBufferSettings.defaultMb;
 
-  /// Seek-target prefetch window in seconds of video; 0 disables it.
-  static const int minSeekPrewarmSeconds = SeekPrewarmSettings.minSeconds;
-  static const int maxSeekPrewarmSeconds = SeekPrewarmSettings.maxSeconds;
-  static const int defaultSeekPrewarmSeconds = SeekPrewarmSettings.defaultSeconds;
-  static const List<int> seekPrewarmPresets = SeekPrewarmSettings.presets;
+  /// libmpv `demuxer-readahead-secs` clamp [1 s, 60 s]; default 5 s.
+  static const int minVideoReadAheadSeconds =
+      VideoReadAheadSettings.minSeconds;
+  static const int maxVideoReadAheadSeconds =
+      VideoReadAheadSettings.maxSeconds;
+  static const int defaultVideoReadAheadSeconds =
+      VideoReadAheadSettings.defaultSeconds;
+
+  /// In-process Rust proxy byte-range cache budget, in MB.
+  static const int minProxyCacheMb = ProxyCacheSettings.minMb;
+  static const int maxProxyCacheMb = ProxyCacheSettings.maxMb;
+  static const int defaultProxyCacheMb = ProxyCacheSettings.defaultMb;
+  static const List<int> proxyCachePresets = ProxyCacheSettings.presets;
 
   static const int defaultDownloadPartMaxAgeHours = 72;
   static const int defaultDownloadPartMaxMb = 2048;
@@ -346,7 +356,8 @@ class SettingsService extends ChangeNotifier {
   bool _videoPipEnabled = false;
   bool _videoHardwareDecoding = true;
   int _videoBufferSizeMb = defaultVideoBufferMb;
-  int _seekPrewarmSeconds = defaultSeekPrewarmSeconds;
+  int _videoReadAheadSeconds = defaultVideoReadAheadSeconds;
+  int _proxyCacheMb = defaultProxyCacheMb;
   int _downloadPartMaxAgeHours = defaultDownloadPartMaxAgeHours;
   int _downloadPartMaxMb = defaultDownloadPartMaxMb;
   double _videoLongPressRate = defaultVideoLongPressRate;
@@ -565,8 +576,11 @@ class SettingsService extends ChangeNotifier {
   bool get videoHardwareDecoding => _videoHardwareDecoding;
   int get videoBufferSizeMb => _videoBufferSizeMb;
 
-  /// Seconds of video to prefetch around a seek target; 0 disables it.
-  int get seekPrewarmSeconds => _seekPrewarmSeconds;
+  /// Seconds of video libmpv keeps buffered ahead (`demuxer-readahead-secs`).
+  int get videoReadAheadSeconds => _videoReadAheadSeconds;
+
+  /// Budget of the in-process Rust proxy byte-range cache, in MB.
+  int get proxyCacheMb => _proxyCacheMb;
 
   int get downloadPartMaxAgeHours => _downloadPartMaxAgeHours;
   int get downloadPartMaxMb => _downloadPartMaxMb;
@@ -1106,9 +1120,13 @@ class SettingsService extends ChangeNotifier {
     _videoBufferSizeMb = _clampBufferMb(
       _readKvInt(_kVideoBufferSizeMb, defaultVideoBufferMb),
     );
-    _seekPrewarmSeconds = SeekPrewarmSettings.clampSeconds(
-      _readKvInt(_kSeekPrewarmSeconds, defaultSeekPrewarmSeconds),
+    _videoReadAheadSeconds = VideoReadAheadSettings.clampSeconds(
+      _readKvInt(_kVideoReadAheadSeconds, defaultVideoReadAheadSeconds),
     );
+    _proxyCacheMb = ProxyCacheSettings.clampMb(
+      _readKvInt(_kProxyCacheMb, defaultProxyCacheMb),
+    );
+    applyProxyCacheBudget();
     _downloadPartMaxAgeHours =
         (_readKvInt(_kDownloadPartMaxAgeHours, defaultDownloadPartMaxAgeHours))
             .clamp(1, 720);
@@ -1867,13 +1885,28 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setSeekPrewarmSeconds(int seconds) async {
-    _seekPrewarmSeconds = SeekPrewarmSettings.clampSeconds(seconds);
+  Future<void> setVideoReadAheadSeconds(int seconds) async {
+    _videoReadAheadSeconds = VideoReadAheadSettings.clampSeconds(seconds);
     RustCoreService.kvSet(
-      _kSeekPrewarmSeconds,
-      _seekPrewarmSeconds.toString(),
+      _kVideoReadAheadSeconds,
+      _videoReadAheadSeconds.toString(),
     );
     notifyListeners();
+  }
+
+  /// Persist the proxy cache budget and resize the live Rust cache.
+  Future<void> setProxyCacheMb(int mb) async {
+    _proxyCacheMb = ProxyCacheSettings.clampMb(mb);
+    RustCoreService.kvSet(_kProxyCacheMb, _proxyCacheMb.toString());
+    applyProxyCacheBudget();
+    notifyListeners();
+  }
+
+  /// Push the stored budget into the Rust proxy cache (idempotent).
+  void applyProxyCacheBudget() {
+    RustCoreService.proxyCacheSetBudget(
+      ProxyCacheSettings.bytesFor(_proxyCacheMb),
+    );
   }
 
   Future<void> setDownloadPartMaxAgeHours(int hours) async {
@@ -2187,7 +2220,8 @@ class SettingsService extends ChangeNotifier {
     'video_pip_enabled': _videoPipEnabled,
     'video_hardware_decoding': _videoHardwareDecoding,
     'video_buffer_size_mb': _videoBufferSizeMb,
-    'seek_prewarm_seconds': _seekPrewarmSeconds,
+    'video_readahead_seconds': _videoReadAheadSeconds,
+    'proxy_cache_mb': _proxyCacheMb,
     'download_part_max_age_hours': _downloadPartMaxAgeHours,
     'download_part_max_mb': _downloadPartMaxMb,
     'video_long_press_rate': _videoLongPressRate,
@@ -2516,8 +2550,11 @@ class SettingsService extends ChangeNotifier {
     if (json['video_buffer_size_mb'] is int) {
       await setVideoBufferSizeMb(json['video_buffer_size_mb'] as int);
     }
-    if (json['seek_prewarm_seconds'] is int) {
-      await setSeekPrewarmSeconds(json['seek_prewarm_seconds'] as int);
+    if (json['video_readahead_seconds'] is int) {
+      await setVideoReadAheadSeconds(json['video_readahead_seconds'] as int);
+    }
+    if (json['proxy_cache_mb'] is int) {
+      await setProxyCacheMb(json['proxy_cache_mb'] as int);
     }
     if (json['download_part_max_age_hours'] is int) {
       await setDownloadPartMaxAgeHours(json['download_part_max_age_hours'] as int);

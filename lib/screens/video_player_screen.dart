@@ -178,7 +178,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     _buildQueue();
     // libmpv 实例与远端源解析互不依赖：并行启动播放器，别让它留在关键路径上。
     // 缓存大小是 PlayerConfiguration 的构造参数，所以这里一次带够。
-    service.warmup(bufferSizeMb: settings.videoBufferSizeMb);
+    service.warmup(
+      bufferSizeMb: settings.videoBufferSizeMb,
+      readAheadSeconds: settings.videoReadAheadSeconds,
+    );
     final musicPaused = music.pauseForVideo();
     try {
       var source = widget.source;
@@ -241,7 +244,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       // therefore the video output + hardware decoding configuration — must
       // exist before libmpv opens the media, otherwise libmpv decides the
       // output/decoder on its own and the controller attaches too late.
-      final player = service.playerForBuffer(settings.videoBufferSizeMb);
+      final player = service.playerForBuffer(
+        settings.videoBufferSizeMb,
+        readAheadSeconds: settings.videoReadAheadSeconds,
+      );
       _controller = VideoController(
         player,
         configuration: VideoControllerConfiguration(
@@ -252,6 +258,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       await service.prepare(
         source,
         bufferSizeMb: settings.videoBufferSizeMb,
+        readAheadSeconds: settings.videoReadAheadSeconds,
         initialRate: restored,
         player: player,
         autoplay: true,
@@ -429,6 +436,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       await service.prepare(
         source,
         bufferSizeMb: settings.videoBufferSizeMb,
+        readAheadSeconds: settings.videoReadAheadSeconds,
         initialRate: rate,
         autoplay: true,
       );
@@ -665,8 +673,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   void _prewarmSeek(Duration target) {
     final source = _resolved;
     if (source == null) return;
-    final settings = context.read<SettingsService>();
-    if (settings.seekPrewarmSeconds <= 0) return;
+    if (SeekPrewarmPolicy.seconds <= 0) return;
     final seq = ++_seekPrewarmSeq;
     final buffered = _buffered.value;
     final ahead = buffered > target ? buffered - target : Duration.zero;
@@ -675,7 +682,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
         source,
         target: target,
         duration: _duration.value,
-        prewarmSeconds: settings.seekPrewarmSeconds,
+        prewarmSeconds: SeekPrewarmPolicy.seconds,
         bufferedAhead: ahead,
         isCurrent: () => mounted && seq == _seekPrewarmSeq,
       ),

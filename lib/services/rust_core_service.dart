@@ -116,6 +116,9 @@ typedef _ProxyPrefetchNative = ffi.Pointer<Utf8> Function(ffi.Pointer<Utf8>,
 typedef _ProxyPrefetchDart = ffi.Pointer<Utf8> Function(
     ffi.Pointer<Utf8>, ffi.Pointer<Utf8>, int, int, int);
 
+typedef _U64ToStrNative = ffi.Pointer<Utf8> Function(ffi.Uint64);
+typedef _U64ToStrDart = ffi.Pointer<Utf8> Function(int);
+
 /// Rust FFI bridge to WDMM-core via wdmm-ffi.
 ///
 /// Dart services remain **source of truth** until the full DB cutover in
@@ -2904,6 +2907,8 @@ class RustCoreService {
 
   static _ProxyPrefetchDart? _proxyPrefetch;
   static _NoArgToStrDart? _proxyCacheStats;
+  static _U64ToStrDart? _proxyCacheSetBudget;
+  static _NoArgToStrDart? _proxyCacheClear;
   static bool _proxyCacheSymbolsLoaded = false;
 
   static void _loadProxyCacheSymbolsSafe() {
@@ -2918,6 +2923,14 @@ class RustCoreService {
       _proxyCacheStats = lib
           .lookup<ffi.NativeFunction<_NoArgToStrNative>>(
               'wdmm_proxy_cache_stats')
+          .asFunction();
+      _proxyCacheSetBudget = lib
+          .lookup<ffi.NativeFunction<_U64ToStrNative>>(
+              'wdmm_proxy_cache_set_budget')
+          .asFunction();
+      _proxyCacheClear = lib
+          .lookup<ffi.NativeFunction<_NoArgToStrNative>>(
+              'wdmm_proxy_cache_clear')
           .asFunction();
       _proxyCacheSymbolsLoaded = true;
     } catch (e) {
@@ -2954,6 +2967,24 @@ class RustCoreService {
     if (!_ensureSymbols()) return null;
     _loadProxyCacheSymbolsSafe();
     final fn = _proxyCacheStats;
+    if (fn == null) return null;
+    return _readAndFreeString(fn());
+  }
+
+  /// Resize the proxy byte-range cache budget (bytes); null when unavailable.
+  static String? proxyCacheSetBudget(int limitBytes) {
+    if (limitBytes <= 0 || !_ensureSymbols()) return null;
+    _loadProxyCacheSymbolsSafe();
+    final fn = _proxyCacheSetBudget;
+    if (fn == null) return null;
+    return _readAndFreeString(fn(limitBytes));
+  }
+
+  /// Drop every cached proxy byte-range block; null when unavailable.
+  static String? proxyCacheClear() {
+    if (!_ensureSymbols()) return null;
+    _loadProxyCacheSymbolsSafe();
+    final fn = _proxyCacheClear;
     if (fn == null) return null;
     return _readAndFreeString(fn());
   }

@@ -108,6 +108,23 @@ and whenever an existing pinned version is touched — check the current upstrea
   audit, host `--features ffmpeg` tests, device smoke test) in the commit message.
 - If the network is unavailable, say so in the commit message ("could not verify upstream, kept X").
 
+### Vendored packages (patch + upstream tracking)
+
+Two pub packages are vendored under `packages/` because they carry small patches we need. They
+still have a **live upstream** — when bumping, merge the upstream release first, then re-apply the
+vendor patch (do not delete the patch to simplify the upgrade):
+
+- `packages/audio_service` — patched Android `AudioService.stop()` / `updateNotification()` so the
+  foreground notification is released with the media session. Upstream:
+  https://github.com/ryanheise/audio_service
+- `packages/media_kit` (upstream https://github.com/media-kit/media-kit, checked 2026-12-01 at
+  1.2.6) — `PlayerConfiguration.readAheadSeconds` maps to mpv `demuxer-readahead-secs`
+  (`demuxer-max-bytes` remains `bufferSize`). Re-apply the two-line patch noted in
+  `packages/media_kit/CHANGELOG.md` after upgrading.
+
+`media_kit` resolves through `dependency_overrides` in `pubspec.yaml`; the lockfile records the
+path source. When upstream gains the same feature, drop the override and the vendored copy.
+
 ## Branch and commit conventions
 
 - Active branch: `refactor/rust-core`

@@ -78,6 +78,13 @@ dependencies:
   flutter_rust_bridge: ^2.7.0
   ffi: ^2.2.0
 
+dependency_overrides:
+  # WDMM vendor patch: exposes PlayerConfiguration.readAheadSeconds
+  # (mpv `demuxer-readahead-secs`). Keep this in sync with upstream when
+  # bumping media_kit; see packages/media_kit/CHANGELOG.md and AGENTS.md.
+  media_kit:
+    path: packages/media_kit
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

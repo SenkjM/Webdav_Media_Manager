@@ -196,57 +196,40 @@ class _VideoSettingsScreenState extends State<VideoSettingsScreen> {
           ),
           const Divider(height: 40),
           Text(
-            AppLocalizations.of(context)!.videoSeekPrewarm,
+            AppLocalizations.of(context)!.videoReadAhead,
             style: Theme.of(context).textTheme.titleMedium
                 ?.copyWith(color: Theme.of(context).colorScheme.primary),
           ),
           const SizedBox(height: 4),
           Text(
-            AppLocalizations.of(context)!.videoSeekPrewarmHint,
+            AppLocalizations.of(context)!.videoReadAheadHint,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final seconds in SettingsService.seekPrewarmPresets)
-                ChoiceChip(
-                  label: Text(
-                    AppLocalizations.of(context)!.videoSeekPrewarmValue(
-                      seconds,
-                    ),
-                  ),
-                  selected: settings.seekPrewarmSeconds == seconds,
-                  onSelected: (_) => settings.setSeekPrewarmSeconds(seconds),
-                ),
-            ],
-          ),
           Row(
             children: [
               Expanded(
                 child: Slider(
-                  min: SettingsService.minSeekPrewarmSeconds.toDouble(),
-                  max: SettingsService.maxSeekPrewarmSeconds.toDouble(),
-                  divisions: SettingsService.maxSeekPrewarmSeconds,
-                  value: settings.seekPrewarmSeconds.toDouble(),
-                  label: settings.seekPrewarmSeconds == 0
-                      ? AppLocalizations.of(context)!.videoSeekPrewarmOff
-                      : AppLocalizations.of(context)!.videoSeekPrewarmValue(
-                          settings.seekPrewarmSeconds,
-                        ),
-                  onChanged: (v) => settings.setSeekPrewarmSeconds(v.round()),
+                  min: SettingsService.minVideoReadAheadSeconds.toDouble(),
+                  max: SettingsService.maxVideoReadAheadSeconds.toDouble(),
+                  divisions:
+                      SettingsService.maxVideoReadAheadSeconds -
+                      SettingsService.minVideoReadAheadSeconds,
+                  value: settings.videoReadAheadSeconds.toDouble(),
+                  label: AppLocalizations.of(
+                    context,
+                  )!.videoReadAheadValue(settings.videoReadAheadSeconds),
+                  onChanged: (v) => settings.setVideoReadAheadSeconds(v.round()),
                 ),
               ),
               SizedBox(
                 width: 56,
                 child: Text(
-                  settings.seekPrewarmSeconds == 0
-                      ? AppLocalizations.of(context)!.videoSeekPrewarmOff
-                      : AppLocalizations.of(context)!.videoSeekPrewarmValue(
-                          settings.seekPrewarmSeconds,
-                        ),
+                  AppLocalizations.of(
+                    context,
+                  )!.videoReadAheadValue(settings.videoReadAheadSeconds),
                   textAlign: TextAlign.end,
                 ),
               ),

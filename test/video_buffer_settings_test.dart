@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import 'package:flutter_test/flutter_test.dart';
+import 'package:webdav_media_manager/models/proxy_cache_settings.dart';
 import 'package:webdav_media_manager/models/video_settings.dart';
 import 'package:webdav_media_manager/services/settings_service.dart';
 
@@ -23,5 +24,27 @@ void main() {
     expect(SettingsService.minVideoBufferMb, VideoBufferSettings.minMb);
     expect(SettingsService.maxVideoBufferMb, VideoBufferSettings.maxMb);
     expect(SettingsService.defaultVideoBufferMb, VideoBufferSettings.defaultMb);
+  });
+
+  test('read-ahead seconds clamp to 1..60', () {
+    expect(VideoReadAheadSettings.clampSeconds(0), 1);
+    expect(VideoReadAheadSettings.clampSeconds(1), 1);
+    expect(VideoReadAheadSettings.clampSeconds(5), 5);
+    expect(VideoReadAheadSettings.clampSeconds(60), 60);
+    expect(VideoReadAheadSettings.clampSeconds(999), 60);
+    expect(SettingsService.defaultVideoReadAheadSeconds, 5);
+  });
+
+  test('proxy cache budget clamps to 64..8192 MB with the documented presets', () {
+    expect(ProxyCacheSettings.clampMb(0), ProxyCacheSettings.minMb);
+    expect(ProxyCacheSettings.clampMb(100), 100);
+    expect(ProxyCacheSettings.clampMb(99999), ProxyCacheSettings.maxMb);
+    expect(ProxyCacheSettings.defaultMb, 1024);
+    expect(ProxyCacheSettings.presets, [256, 512, 1024, 2048, 4096]);
+    expect(SettingsService.defaultProxyCacheMb, 1024);
+    expect(
+      ProxyCacheSettings.bytesFor(1024),
+      1024 * 1024 * 1024,
+    );
   });
 }

@@ -162,6 +162,9 @@ class MusicAudioHandler extends BaseAudioHandler with SeekHandler {
   /// while it only came from the zero-arg getter / a test injection.
   int? _videoBufferSizeMb;
 
+  /// libmpv `demuxer-readahead-secs` the current video player was built with.
+  int? _videoReadAheadSeconds;
+
   /// True when the player was supplied to the constructor (tests): never
   /// recreate or dispose it.
   bool _videoPlayerInjected = false;
@@ -197,28 +200,39 @@ class MusicAudioHandler extends BaseAudioHandler with SeekHandler {
   /// `demuxer-max-bytes` / `demuxer-max-back-bytes` at construction time, so
   /// changing the setting means constructing a new Player. That only happens
   /// while starting a new video, never mid-playback.
-  Player videoPlayerForBuffer(int bufferSizeMb) {
+  Player videoPlayerForBuffer(
+    int bufferSizeMb, {
+    int readAheadSeconds = VideoReadAheadSettings.defaultSeconds,
+  }) {
     final mb = VideoBufferSettings.clamp(bufferSizeMb);
+    final readAhead = VideoReadAheadSettings.clampSeconds(readAheadSeconds);
     final existing = _videoPlayer;
     if (existing != null &&
-        (_videoPlayerInjected || _videoBufferSizeMb == mb)) {
+        (_videoPlayerInjected ||
+            (_videoBufferSizeMb == mb &&
+                _videoReadAheadSeconds == readAhead))) {
       return existing;
     }
     if (existing != null) {
-      _notifLog('video player cache size changed to ${mb}MB; recreating');
+      _notifLog(
+        'video player config changed (cache ${mb}MB, readahead '
+        '${readAhead}s); recreating',
+      );
       _unbindVideoStreams();
       unawaited(existing.dispose());
     }
     final player = Player(
       configuration: PlayerConfiguration(
         bufferSize: VideoBufferSettings.bytesFor(mb),
-        // TEMPORARY diagnostics: mpv log lines feed seek_diag.log so post-seek
-        // decoder/audio stalls can be attributed. Revert with the diagnostics.
+        readAheadSeconds: readAhead,
       ),
     );
-    _notifLog('video player created (cache ${mb}MB)');
+    _notifLog(
+      'video player created (cache ${mb}MB, readahead ${readAhead}s)',
+    );
     _videoPlayer = player;
     _videoBufferSizeMb = mb;
+    _videoReadAheadSeconds = readAhead;
     _bindVideoStreams(player);
     return player;
   }

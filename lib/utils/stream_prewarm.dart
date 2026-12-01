@@ -82,9 +82,9 @@ const Duration seekPrewarmBudget = Duration(seconds: 8);
 /// keeps the transport pipeline busy, which shortens the post-seek stall.
 ///
 /// The window is [prewarmSeconds] of playback (see
-/// [SeekPrewarmSettings.bytesFor]) starting at the target byte offset. It is
+/// [SeekPrewarmPolicy.bytesFor]) starting at the target byte offset. It is
 /// skipped when [prewarmSeconds] is 0, when the target is already buffered by
-/// at least [SeekPrewarmSettings.skipAheadBytes], or when [isCurrent] reports a
+/// at least [SeekPrewarmPolicy.skipAheadBytes], or when [isCurrent] reports a
 /// newer seek has superseded this one. Failures are swallowed: a warm-up must
 /// never fail a playback attempt.
 Future<void> prewarmSeekTarget(
@@ -106,10 +106,10 @@ Future<void> prewarmSeekTarget(
       durationMs > 0) {
     final bytesPerSecond = totalSize / (durationMs / 1000.0);
     final aheadBytes = bufferedAhead.inMilliseconds / 1000.0 * bytesPerSecond;
-    if (aheadBytes >= SeekPrewarmSettings.skipAheadBytes) return;
+    if (aheadBytes >= SeekPrewarmPolicy.skipAheadBytes) return;
   }
 
-  final bytes = SeekPrewarmSettings.bytesFor(
+  final bytes = SeekPrewarmPolicy.bytesFor(
     size: totalSize,
     duration: duration,
     seconds: prewarmSeconds,

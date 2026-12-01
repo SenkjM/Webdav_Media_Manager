@@ -5891,29 +5891,23 @@ abstract class AppLocalizations {
   /// **'当前 {rate}×（范围 {min}×–{max}×）'**
   String videoDefaultRateCurrent(Object max, Object min, Object rate);
 
-  /// No description provided for @videoSeekPrewarm.
+  /// No description provided for @videoReadAhead.
   ///
   /// In zh, this message translates to:
-  /// **'定位预取'**
-  String get videoSeekPrewarm;
+  /// **'预读时长'**
+  String get videoReadAhead;
 
-  /// No description provided for @videoSeekPrewarmHint.
+  /// No description provided for @videoReadAheadHint.
   ///
   /// In zh, this message translates to:
-  /// **'拖动进度条定位前预取目标位置周围的数据，减少定位后的缓冲等待。0 表示关闭。'**
-  String get videoSeekPrewarmHint;
+  /// **'libmpv 在播放点之前保持缓冲的秒数（demuxer-readahead-secs）；实际可缓存的数据量还受上方「缓冲大小」上限约束。'**
+  String get videoReadAheadHint;
 
-  /// No description provided for @videoSeekPrewarmValue.
+  /// No description provided for @videoReadAheadValue.
   ///
   /// In zh, this message translates to:
   /// **'{seconds} 秒'**
-  String videoSeekPrewarmValue(Object seconds);
-
-  /// No description provided for @videoSeekPrewarmOff.
-  ///
-  /// In zh, this message translates to:
-  /// **'关闭'**
-  String get videoSeekPrewarmOff;
+  String videoReadAheadValue(Object seconds);
 
   /// No description provided for @videoSubtitleSizeCurrent.
   ///
@@ -5926,6 +5920,60 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'管理多服务器账号'**
   String get accountsSubtitle;
+
+  /// No description provided for @localProxyTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'本地代理'**
+  String get localProxyTitle;
+
+  /// No description provided for @localProxySubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频播放的内置字节缓存'**
+  String get localProxySubtitle;
+
+  /// No description provided for @localProxyCacheSize.
+  ///
+  /// In zh, this message translates to:
+  /// **'缓存大小'**
+  String get localProxyCacheSize;
+
+  /// No description provided for @localProxyCacheHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'进程内所有账号/视频共用一个缓存，按 1 MiB 块 LRU 淘汰；调大能减少 seek 后的回源，调小可省内存。'**
+  String get localProxyCacheHint;
+
+  /// No description provided for @localProxyCacheCurrent.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前 {current} MB（范围 {min}–{max} MB）'**
+  String localProxyCacheCurrent(Object current, Object max, Object min);
+
+  /// No description provided for @localProxyUsage.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前占用：{used} / {budget}'**
+  String localProxyUsage(Object budget, Object used);
+
+  /// No description provided for @localProxyClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'清理缓存'**
+  String get localProxyClear;
+
+  /// No description provided for @localProxyCleared.
+  ///
+  /// In zh, this message translates to:
+  /// **'本地代理缓存已清理'**
+  String get localProxyCleared;
+
+  /// No description provided for @localProxySaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'缓存大小已保存，立即生效'**
+  String get localProxySaved;
 
   /// No description provided for @audioStreamingSubtitle.
   ///

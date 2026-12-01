@@ -21,18 +21,14 @@ abstract final class VideoBufferSettings {
   }
 }
 
-/// Prefetch window around a seek target, expressed in seconds of video.
+/// Prefetch policy around a seek target.
 ///
-/// libmpv clears its forward demuxer cache on seek and refills it over the
-/// proxy; warming the target range from Dart in parallel hides part of that
-/// refill. 0 disables the prefetch, so the slider's left end is a real "off".
-abstract final class SeekPrewarmSettings {
-  static const int minSeconds = 0;
-  static const int maxSeconds = 60;
-  static const int defaultSeconds = 5;
-
-  /// Chips offered next to the slider.
-  static const List<int> presets = [5, 10, 30];
+/// This used to be user-configurable in seconds; the proxy byte-range cache
+/// now owns the memory budget, so the prefetch is a fixed internal policy:
+/// warm ~5 s of video into the cache before libmpv asks for it.
+abstract final class SeekPrewarmPolicy {
+  /// Fixed prefetch window (seconds of video).
+  static const int seconds = 5;
 
   /// Used when the file's average bitrate is unknown (size or duration absent).
   static const int fallbackBytes = 4 * 1024 * 1024;
@@ -45,12 +41,6 @@ abstract final class SeekPrewarmSettings {
 
   /// Skip the prefetch when this much data is already buffered past the target.
   static const int skipAheadBytes = 16 * 1024 * 1024;
-
-  static int clampSeconds(int seconds) {
-    if (seconds < minSeconds) return minSeconds;
-    if (seconds > maxSeconds) return maxSeconds;
-    return seconds;
-  }
 
   /// Prefetch size for [seconds] of playback, from the file's average bitrate.
   ///
@@ -69,6 +59,23 @@ abstract final class SeekPrewarmSettings {
     if (bytes < minBytes) return minBytes;
     if (bytes > maxBytes) return maxBytes;
     return bytes;
+  }
+}
+
+/// Seconds of video libmpv keeps buffered ahead of playback.
+///
+/// media_kit's vendored [PlayerConfiguration.readAheadSeconds] maps this to
+/// mpv's demuxer-readahead-secs; [VideoBufferSettings] caps the bytes, so
+/// both are applied when the Player is constructed.
+abstract final class VideoReadAheadSettings {
+  static const int minSeconds = 1;
+  static const int maxSeconds = 60;
+  static const int defaultSeconds = 5;
+
+  static int clampSeconds(int seconds) {
+    if (seconds < minSeconds) return minSeconds;
+    if (seconds > maxSeconds) return maxSeconds;
+    return seconds;
   }
 }
 

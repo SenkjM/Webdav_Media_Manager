@@ -3533,19 +3533,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get videoSeekPrewarm => 'Seek prefetch';
+  String get videoReadAhead => 'Read-ahead';
 
   @override
-  String get videoSeekPrewarmHint =>
-      'Prefetch data around the seek target before jumping, so the player has less to refill afterwards. 0 disables it.';
+  String get videoReadAheadHint =>
+      'Seconds of video libmpv keeps buffered ahead of playback (demuxer-readahead-secs). The byte ceiling above still caps how much can be held.';
 
   @override
-  String videoSeekPrewarmValue(Object seconds) {
+  String videoReadAheadValue(Object seconds) {
     return '${seconds}s';
   }
-
-  @override
-  String get videoSeekPrewarmOff => 'Off';
 
   @override
   String videoSubtitleSizeCurrent(Object max, Object min, Object size) {
@@ -3554,6 +3551,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountsSubtitle => 'Manage multiple server accounts';
+
+  @override
+  String get localProxyTitle => 'Local proxy';
+
+  @override
+  String get localProxySubtitle => 'Byte cache used by proxied video playback';
+
+  @override
+  String get localProxyCacheSize => 'Cache size';
+
+  @override
+  String get localProxyCacheHint =>
+      'One process-wide cache is shared by every account and video, evicted in 1 MiB blocks (LRU). Larger sizes reduce refetches after a seek; smaller sizes save memory.';
+
+  @override
+  String localProxyCacheCurrent(Object current, Object max, Object min) {
+    return 'Currently $current MB (range $min–$max MB)';
+  }
+
+  @override
+  String localProxyUsage(Object budget, Object used) {
+    return 'In use: $used / $budget';
+  }
+
+  @override
+  String get localProxyClear => 'Clear cache';
+
+  @override
+  String get localProxyCleared => 'Local proxy cache cleared';
+
+  @override
+  String get localProxySaved => 'Cache size saved and applied immediately';
 
   @override
   String get audioStreamingSubtitle =>
