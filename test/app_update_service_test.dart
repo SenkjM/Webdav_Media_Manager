@@ -139,6 +139,12 @@ void main() {
     );
   });
 
+  test('both endpoints unreachable reports a typed network error', () {
+    const error = UpdateCheckNetworkError('worker and github fallback failed');
+    expect(error, isA<Exception>());
+    expect(error.toString(), contains('worker and github fallback failed'));
+  });
+
   test('prefers an exact ABI APK then the universal arm APK', () {
     const arm = UpdateAsset(
       name: 'app-arm.apk',

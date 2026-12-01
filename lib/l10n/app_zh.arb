@@ -1628,6 +1628,7 @@
   "updateInstallerStarted": "已打开系统安装器，请确认安装。",
   "updateNoCompatibleApk": "此版本没有适用于当前设备架构的安装包。",
   "updateUnsupported": "仅正式版 Android 应用支持应用内更新。",
+  "updateCheckFailed": "检查更新失败：无法连接更新服务器或网络解析异常，请检查网络后重试。",
   "updateFailed": "更新失败：{error}",
   "aboutUpdateChannelStable": "正式版",
   "aboutUpdateChannelPreview": "预览版",

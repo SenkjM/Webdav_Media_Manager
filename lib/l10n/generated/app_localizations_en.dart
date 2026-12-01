@@ -5145,6 +5145,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'In-app updates are available only in the production Android app.';
 
   @override
+  String get updateCheckFailed =>
+      'Update check failed: the update server could not be reached or its address did not resolve. Check your network and try again.';
+
+  @override
   String updateFailed(Object error) {
     return 'Update failed: $error';
   }

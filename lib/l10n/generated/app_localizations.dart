@@ -8710,6 +8710,12 @@ abstract class AppLocalizations {
   /// **'仅正式版 Android 应用支持应用内更新。'**
   String get updateUnsupported;
 
+  /// No description provided for @updateCheckFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'检查更新失败：无法连接更新服务器或网络解析异常，请检查网络后重试。'**
+  String get updateCheckFailed;
+
   /// No description provided for @updateFailed.
   ///
   /// In zh, this message translates to:

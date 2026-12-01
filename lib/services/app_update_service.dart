@@ -21,7 +21,14 @@ import 'package:path_provider/path_provider.dart';
 class AppUpdateService {
   AppUpdateService({Dio? dio, MethodChannel? channel})
     : _dio = dio ?? Dio(),
-      _channel = channel ?? const MethodChannel(_channelName);
+      _channel = channel ?? const MethodChannel(_channelName) {
+    // Dio has no default timeouts: a dead DNS answer / blackholed Cloudflare
+    // route would leave the "checking" dialog spinning forever. Keep the
+    // eventual failure prompt so the UI can show a human message.
+    _dio.options
+      ..connectTimeout = const Duration(seconds: 10)
+      ..receiveTimeout = const Duration(seconds: 20);
+  }
 
   static const _channelName = 'com.senkjm.media_manager/app';
 
@@ -59,7 +66,8 @@ class AppUpdateService {
 
     // Worker knows the channel. GitHub's list endpoint ignores type=, so a
     // failed Worker call must not be compared as if it were that channel.
-    final workerRaw = await _getPlain(workerUrl(channel), cancelToken);
+    final failures = StringBuffer();
+    final workerRaw = await _getPlain(workerUrl(channel), cancelToken, failures);
     if (workerRaw != null) {
       return _resultFromChannel(
         workerRaw,
@@ -68,9 +76,13 @@ class AppUpdateService {
         abis: native.abis,
       );
     }
-    final githubRaw = await _getPlain(githubLatestUrl(), cancelToken);
+    final githubRaw = await _getPlain(githubLatestUrl(), cancelToken, failures);
     if (githubRaw == null || githubRaw.isEmpty) {
-      throw StateError('Empty release response');
+      // Neither the Worker nor the GitHub fallback produced a document: on a
+      // phone this is almost always DNS / blocked edge, not a bad response.
+      throw UpdateCheckNetworkError(
+        'worker and github fallback both unreachable\n$failures',
+      );
     }
     final latest = _firstRelease(githubRaw);
     return UpdateCheckGithubFallback(
@@ -79,25 +91,52 @@ class AppUpdateService {
     );
   }
 
-  Future<String?> _getPlain(String url, CancelToken? cancelToken) async {
-    try {
-      final response = await _dio.get<String>(
-        url,
-        options: Options(
-          responseType: ResponseType.plain,
-          headers: const {
-            'Accept': 'application/json',
-            'X-GitHub-Api-Version': '2022-11-28',
-          },
-        ),
-        cancelToken: cancelToken,
-      );
-      final data = response.data;
-      if (data == null || data.isEmpty) return null;
-      return data;
-    } on DioException {
-      return null;
+  /// GET a JSON document, retrying transient mobile-network failures once.
+  ///
+  /// DNS / connect errors on phones are usually transient (Wi-Fi↔cellular
+  /// switch, IPv6 route not ready right after resume, Cloudflare edge blocked
+  /// for one network); one retry turns most of them into a working check and
+  /// the failure reason is collected for the logcat trail.
+  Future<String?> _getPlain(
+    String url,
+    CancelToken? cancelToken,
+    StringBuffer failures,
+  ) async {
+    const attempts = 2;
+    for (var attempt = 1; attempt <= attempts; attempt++) {
+      try {
+        final response = await _dio.get<String>(
+          url,
+          options: Options(
+            responseType: ResponseType.plain,
+            headers: const {
+              'Accept': 'application/json',
+              'X-GitHub-Api-Version': '2022-11-28',
+            },
+          ),
+          cancelToken: cancelToken,
+        );
+        final data = response.data;
+        if (data == null || data.isEmpty) return null;
+        return data;
+      } on DioException catch (e) {
+        if (CancelToken.isCancel(e)) return null;
+        final status = e.response?.statusCode;
+        final transient =
+            status == null &&
+            (e.type == DioExceptionType.connectionError ||
+                e.type == DioExceptionType.connectionTimeout ||
+                e.type == DioExceptionType.unknown);
+        final reason = status != null
+            ? 'HTTP $status'
+            : '${e.type.name}: ${e.message ?? e.error ?? 'unknown'}';
+        failures.writeln('$url -> $reason (attempt $attempt)');
+        debugPrint('[update] GET $url attempt $attempt/$attempts failed: $reason');
+        if (!transient || attempt == attempts) return null;
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      }
     }
+    return null;
   }
 
   UpdateCheckResult _resultFromChannel(
@@ -216,6 +255,20 @@ class AppUpdateService {
       abis: (raw?['abis'] as List<dynamic>? ?? const []).cast<String>(),
     );
   }
+}
+
+/// Thrown when no update endpoint could be read at all (DNS / connect / TLS).
+///
+/// The UI maps it to a localized "check failed, check your network" message:
+/// the raw Dio text (`Failed host lookup: …`) is not actionable for users, and
+/// it used to be shown verbatim.
+class UpdateCheckNetworkError implements Exception {
+  const UpdateCheckNetworkError(this.detail);
+
+  final String detail;
+
+  @override
+  String toString() => 'UpdateCheckNetworkError: $detail';
 }
 
 sealed class UpdateCheckResult {

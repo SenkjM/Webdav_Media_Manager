@@ -4910,6 +4910,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateUnsupported => '仅正式版 Android 应用支持应用内更新。';
 
   @override
+  String get updateCheckFailed => '检查更新失败：无法连接更新服务器或网络解析异常，请检查网络后重试。';
+
+  @override
   String updateFailed(Object error) {
     return '更新失败：$error';
   }
@@ -10179,6 +10182,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get updateUnsupported => '只有正式版 Android 應用程式支援應用程式內更新。';
+
+  @override
+  String get updateCheckFailed => '檢查更新失敗：無法連線更新伺服器或網路解析異常，請檢查網路後重試。';
 
   @override
   String updateFailed(Object error) {

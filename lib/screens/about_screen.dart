@@ -149,11 +149,19 @@ class _AboutScreenState extends State<AboutScreen> {
       }
     } on DioException catch (e) {
       if (CancelToken.isCancel(e)) return;
+      debugPrint('[update] check failed: ${e.type} ${e.message}');
       if (mounted && dialogOpen) {
         dialogOpen = false;
         Navigator.of(context, rootNavigator: true).pop();
       }
-      if (mounted) await _showError(e.toString());
+      if (mounted) await _showError(l10n.updateCheckFailed);
+    } on UpdateCheckNetworkError catch (e) {
+      debugPrint('[update] check failed: ${e.detail}');
+      if (mounted && dialogOpen) {
+        dialogOpen = false;
+        Navigator.of(context, rootNavigator: true).pop();
+      }
+      if (mounted) await _showError(l10n.updateCheckFailed);
     } catch (e) {
       if (mounted && dialogOpen) {
         dialogOpen = false;

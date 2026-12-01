@@ -1597,6 +1597,7 @@
   "updateInstallerStarted": "已開啟系統安裝程式，請確認安裝。",
   "updateNoCompatibleApk": "此版本沒有適用於目前裝置架構的安裝檔。",
   "updateUnsupported": "只有正式版 Android 應用程式支援應用程式內更新。",
+  "updateCheckFailed": "檢查更新失敗：無法連線更新伺服器或網路解析異常，請檢查網路後重試。",
   "updateFailed": "更新失敗：{error}",
   "aboutUpdateChannelStable": "正式版",
   "aboutUpdateChannelPreview": "預覽版",
