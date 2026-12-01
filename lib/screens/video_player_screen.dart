@@ -113,6 +113,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
 
   final ValueNotifier<Duration> _position = ValueNotifier(Duration.zero);
   final ValueNotifier<Duration?> _duration = ValueNotifier(null);
+  final ValueNotifier<Duration> _buffered = ValueNotifier(Duration.zero);
   final ValueNotifier<bool> _playing = ValueNotifier(false);
   final ValueNotifier<bool> _buffering = ValueNotifier(false);
   final ValueNotifier<double> _rate = ValueNotifier(1.0);
@@ -143,6 +144,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
 
   /// 页内解析出的最终流（[sourceLoader] 路径）；直接传 source 时同值。
   WebDavStreamSource? _resolved;
+
+  /// Latest seek-target prewarm id: a newer seek cancels the older request's
+  /// follow-up work instead of letting both compete for the same connection.
+  int _seekPrewarmSeq = 0;
 
   @override
   void initState() {
@@ -295,6 +300,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   void _bindStreams(Player player) {
     _subs.add(player.stream.position.listen((p) => _position.value = p));
     _subs.add(player.stream.duration.listen((d) => _duration.value = d));
+    _subs.add(player.stream.buffer.listen((b) => _buffered.value = b));
     _subs.add(player.stream.playing.listen((v) => _playing.value = v));
     _subs.add(player.stream.buffering.listen((v) => _buffering.value = v));
     _subs.add(player.stream.rate.listen((r) => _rate.value = r));
@@ -361,6 +367,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     }
     _position.dispose();
     _duration.dispose();
+    _buffered.dispose();
     _playing.dispose();
     _buffering.dispose();
     _rate.dispose();
@@ -614,9 +621,35 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     var target = toStart ? Duration.zero : _position.value + delta;
     if (target < Duration.zero) target = Duration.zero;
     if (dur > Duration.zero && target > dur) target = dur;
+    _prewarmSeek(target);
     await player.seek(target);
     _position.value = target;
     _showSeekFeedback(label: label, forward: !delta.isNegative, target: target);
+  }
+
+  /// Warm the target byte range while libmpv clears its demuxer cache.
+  ///
+  /// Runs in parallel with the real seek and is best-effort: 0 seconds in the
+  /// settings disables it, an unknown bitrate falls back to a fixed window, and
+  /// an already-buffered target is skipped (see [prewarmSeekTarget]).
+  void _prewarmSeek(Duration target) {
+    final source = _resolved;
+    if (source == null) return;
+    final settings = context.read<SettingsService>();
+    if (settings.seekPrewarmSeconds <= 0) return;
+    final seq = ++_seekPrewarmSeq;
+    final buffered = _buffered.value;
+    final ahead = buffered > target ? buffered - target : Duration.zero;
+    unawaited(
+      prewarmSeekTarget(
+        source,
+        target: target,
+        duration: _duration.value,
+        prewarmSeconds: settings.seekPrewarmSeconds,
+        bufferedAhead: ahead,
+        isCurrent: () => mounted && seq == _seekPrewarmSeq,
+      ),
+    );
   }
 
   void _showSeekFeedback({
@@ -1388,9 +1421,11 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
                       onChangeEnd: (v) {
                         final player = _player;
                         if (player != null) {
-                          player.seek(
-                            Duration(milliseconds: (v * 1000).round()),
+                          final target = Duration(
+                            milliseconds: (v * 1000).round(),
                           );
+                          _prewarmSeek(target);
+                          player.seek(target);
                         }
                       },
                     ),

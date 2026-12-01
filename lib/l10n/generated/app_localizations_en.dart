@@ -3533,6 +3533,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get videoSeekPrewarm => 'Seek prefetch';
+
+  @override
+  String get videoSeekPrewarmHint =>
+      'Prefetch data around the seek target before jumping, so the player has less to refill afterwards. 0 disables it.';
+
+  @override
+  String videoSeekPrewarmValue(Object seconds) {
+    return '${seconds}s';
+  }
+
+  @override
+  String get videoSeekPrewarmOff => 'Off';
+
+  @override
   String videoSubtitleSizeCurrent(Object max, Object min, Object size) {
     return 'Current $size sp (range $min–$max sp)';
   }

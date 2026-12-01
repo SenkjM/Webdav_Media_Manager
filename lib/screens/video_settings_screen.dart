@@ -196,6 +196,64 @@ class _VideoSettingsScreenState extends State<VideoSettingsScreen> {
           ),
           const Divider(height: 40),
           Text(
+            AppLocalizations.of(context)!.videoSeekPrewarm,
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(color: Theme.of(context).colorScheme.primary),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            AppLocalizations.of(context)!.videoSeekPrewarmHint,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final seconds in SettingsService.seekPrewarmPresets)
+                ChoiceChip(
+                  label: Text(
+                    AppLocalizations.of(context)!.videoSeekPrewarmValue(
+                      seconds,
+                    ),
+                  ),
+                  selected: settings.seekPrewarmSeconds == seconds,
+                  onSelected: (_) => settings.setSeekPrewarmSeconds(seconds),
+                ),
+            ],
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Slider(
+                  min: SettingsService.minSeekPrewarmSeconds.toDouble(),
+                  max: SettingsService.maxSeekPrewarmSeconds.toDouble(),
+                  divisions: SettingsService.maxSeekPrewarmSeconds,
+                  value: settings.seekPrewarmSeconds.toDouble(),
+                  label: settings.seekPrewarmSeconds == 0
+                      ? AppLocalizations.of(context)!.videoSeekPrewarmOff
+                      : AppLocalizations.of(context)!.videoSeekPrewarmValue(
+                          settings.seekPrewarmSeconds,
+                        ),
+                  onChanged: (v) => settings.setSeekPrewarmSeconds(v.round()),
+                ),
+              ),
+              SizedBox(
+                width: 56,
+                child: Text(
+                  settings.seekPrewarmSeconds == 0
+                      ? AppLocalizations.of(context)!.videoSeekPrewarmOff
+                      : AppLocalizations.of(context)!.videoSeekPrewarmValue(
+                          settings.seekPrewarmSeconds,
+                        ),
+                  textAlign: TextAlign.end,
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 40),
+          Text(
             AppLocalizations.of(context)!.videoGestures,
             style: Theme.of(context).textTheme.titleMedium
                 ?.copyWith(color: Theme.of(context).colorScheme.primary),

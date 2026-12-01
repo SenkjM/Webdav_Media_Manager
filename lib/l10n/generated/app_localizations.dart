@@ -5891,6 +5891,30 @@ abstract class AppLocalizations {
   /// **'当前 {rate}×（范围 {min}×–{max}×）'**
   String videoDefaultRateCurrent(Object max, Object min, Object rate);
 
+  /// No description provided for @videoSeekPrewarm.
+  ///
+  /// In zh, this message translates to:
+  /// **'定位预取'**
+  String get videoSeekPrewarm;
+
+  /// No description provided for @videoSeekPrewarmHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'拖动进度条定位前预取目标位置周围的数据，减少定位后的缓冲等待。0 表示关闭。'**
+  String get videoSeekPrewarmHint;
+
+  /// No description provided for @videoSeekPrewarmValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'{seconds} 秒'**
+  String videoSeekPrewarmValue(Object seconds);
+
+  /// No description provided for @videoSeekPrewarmOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get videoSeekPrewarmOff;
+
   /// No description provided for @videoSubtitleSizeCurrent.
   ///
   /// In zh, this message translates to:

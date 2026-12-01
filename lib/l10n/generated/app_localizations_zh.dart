@@ -3394,6 +3394,20 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get videoSeekPrewarm => '定位预取';
+
+  @override
+  String get videoSeekPrewarmHint => '拖动进度条定位前预取目标位置周围的数据，减少定位后的缓冲等待。0 表示关闭。';
+
+  @override
+  String videoSeekPrewarmValue(Object seconds) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String get videoSeekPrewarmOff => '关闭';
+
+  @override
   String videoSubtitleSizeCurrent(Object max, Object min, Object size) {
     return '当前 $size sp（范围 $min–$max sp）';
   }
@@ -8669,6 +8683,20 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String videoDefaultRateCurrent(Object max, Object min, Object rate) {
     return '目前 $rate×（範圍 $min×–$max×）';
   }
+
+  @override
+  String get videoSeekPrewarm => '定位預取';
+
+  @override
+  String get videoSeekPrewarmHint => '拖動進度條定位前預取目標位置周圍的資料，減少定位後的緩衝等待。0 表示關閉。';
+
+  @override
+  String videoSeekPrewarmValue(Object seconds) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String get videoSeekPrewarmOff => '關閉';
 
   @override
   String videoSubtitleSizeCurrent(Object max, Object min, Object size) {

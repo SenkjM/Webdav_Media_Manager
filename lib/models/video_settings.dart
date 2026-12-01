@@ -21,6 +21,57 @@ abstract final class VideoBufferSettings {
   }
 }
 
+/// Prefetch window around a seek target, expressed in seconds of video.
+///
+/// libmpv clears its forward demuxer cache on seek and refills it over the
+/// proxy; warming the target range from Dart in parallel hides part of that
+/// refill. 0 disables the prefetch, so the slider's left end is a real "off".
+abstract final class SeekPrewarmSettings {
+  static const int minSeconds = 0;
+  static const int maxSeconds = 60;
+  static const int defaultSeconds = 5;
+
+  /// Chips offered next to the slider.
+  static const List<int> presets = [5, 10, 30];
+
+  /// Used when the file's average bitrate is unknown (size or duration absent).
+  static const int fallbackBytes = 4 * 1024 * 1024;
+
+  /// Rarely useful to fetch more than this for one gesture.
+  static const int maxBytes = 64 * 1024 * 1024;
+
+  /// Lower bound when the bitrate is known but very low (e.g. audio-heavy).
+  static const int minBytes = 1 * 1024 * 1024;
+
+  /// Skip the prefetch when this much data is already buffered past the target.
+  static const int skipAheadBytes = 16 * 1024 * 1024;
+
+  static int clampSeconds(int seconds) {
+    if (seconds < minSeconds) return minSeconds;
+    if (seconds > maxSeconds) return maxSeconds;
+    return seconds;
+  }
+
+  /// Prefetch size for [seconds] of playback, from the file's average bitrate.
+  ///
+  /// Returns 0 when [seconds] is 0; falls back to [fallbackBytes] when the
+  /// bitrate is unknown, and clamps to [minBytes]..[maxBytes] otherwise.
+  static int bytesFor({
+    required int size,
+    required Duration? duration,
+    required int seconds,
+  }) {
+    if (seconds <= 0) return 0;
+    final durationMs = duration?.inMilliseconds ?? 0;
+    if (size <= 0 || durationMs <= 0) return fallbackBytes;
+    final bytesPerSecond = size / (durationMs / 1000.0);
+    final bytes = (bytesPerSecond * seconds).round();
+    if (bytes < minBytes) return minBytes;
+    if (bytes > maxBytes) return maxBytes;
+    return bytes;
+  }
+}
+
 /// Actions bindable to a video-player gesture (left/right double-tap or
 /// long-press). Values are persisted by their [storageKey].
 enum VideoGestureAction {

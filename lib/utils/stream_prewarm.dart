@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import '../models/video_settings.dart';
 import '../models/webdav_stream.dart';
 
 /// How long the caller may wait for the metadata warm-up before playback
@@ -68,4 +69,65 @@ Future<void> _warmRange(
   request.headers.set(HttpHeaders.rangeHeader, 'bytes=$start-$end');
   final response = await request.close();
   await response.drain<void>();
+}
+
+/// How long a seek-target warm-up may run before it is abandoned.
+const Duration seekPrewarmBudget = Duration(seconds: 8);
+
+/// Warm the byte range around a seek target while libmpv seeks there.
+///
+/// A seek clears libmpv's forward demuxer cache and refills it over the proxy;
+/// reading the target range from Dart in parallel primes the signed link and
+/// keeps the transport pipeline busy, which shortens the post-seek stall.
+///
+/// The window is [prewarmSeconds] of playback (see
+/// [SeekPrewarmSettings.bytesFor]) starting at the target byte offset. It is
+/// skipped when [prewarmSeconds] is 0, when the target is already buffered by
+/// at least [SeekPrewarmSettings.skipAheadBytes], or when [isCurrent] reports a
+/// newer seek has superseded this one. Failures are swallowed: a warm-up must
+/// never fail a playback attempt.
+Future<void> prewarmSeekTarget(
+  WebDavStreamSource source, {
+  required Duration target,
+  required Duration? duration,
+  required int prewarmSeconds,
+  Duration? bufferedAhead,
+  bool Function()? isCurrent,
+  Duration budget = seekPrewarmBudget,
+}) async {
+  if (!source.viaProxy || source.uri.isEmpty || prewarmSeconds <= 0) return;
+  final totalSize = source.size;
+  if (totalSize <= 0) return;
+  final durationMs = duration?.inMilliseconds ?? 0;
+
+  if (bufferedAhead != null &&
+      bufferedAhead > Duration.zero &&
+      durationMs > 0) {
+    final bytesPerSecond = totalSize / (durationMs / 1000.0);
+    final aheadBytes = bufferedAhead.inMilliseconds / 1000.0 * bytesPerSecond;
+    if (aheadBytes >= SeekPrewarmSettings.skipAheadBytes) return;
+  }
+
+  final bytes = SeekPrewarmSettings.bytesFor(
+    size: totalSize,
+    duration: duration,
+    seconds: prewarmSeconds,
+  );
+  if (bytes <= 0) return;
+
+  final offset = durationMs > 0
+      ? (totalSize * (target.inMilliseconds / durationMs)).round()
+      : 0;
+  final start = offset.clamp(0, totalSize - 1);
+  final end = (start + bytes - 1).clamp(start, totalSize - 1);
+
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 3);
+  try {
+    if (isCurrent != null && !isCurrent()) return;
+    await _warmRange(client, source.uri, start, end).timeout(budget);
+  } catch (_) {
+    // Best effort only.
+  } finally {
+    client.close(force: true);
+  }
 }

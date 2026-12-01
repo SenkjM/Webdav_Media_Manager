@@ -69,6 +69,7 @@ class SettingsService extends ChangeNotifier {
   static const _kVideoPipEnabled = 'video_pip_enabled';
   static const _kVideoHardwareDecoding = 'video_hardware_decoding';
   static const _kVideoBufferSizeMb = 'video_buffer_size_mb';
+  static const _kSeekPrewarmSeconds = 'seek_prewarm_seconds';
   static const _kVideoLongPressRate = 'video_long_press_rate';
   static const _kVideoLastRate = 'video_last_rate';
   static const _kVideoConfirmExit = 'video_confirm_exit';
@@ -184,6 +185,12 @@ class SettingsService extends ChangeNotifier {
   static const int minVideoBufferMb = VideoBufferSettings.minMb;
   static const int maxVideoBufferMb = VideoBufferSettings.maxMb;
   static const int defaultVideoBufferMb = VideoBufferSettings.defaultMb;
+
+  /// Seek-target prefetch window in seconds of video; 0 disables it.
+  static const int minSeekPrewarmSeconds = SeekPrewarmSettings.minSeconds;
+  static const int maxSeekPrewarmSeconds = SeekPrewarmSettings.maxSeconds;
+  static const int defaultSeekPrewarmSeconds = SeekPrewarmSettings.defaultSeconds;
+  static const List<int> seekPrewarmPresets = SeekPrewarmSettings.presets;
 
   static const int defaultDownloadPartMaxAgeHours = 72;
   static const int defaultDownloadPartMaxMb = 2048;
@@ -339,6 +346,7 @@ class SettingsService extends ChangeNotifier {
   bool _videoPipEnabled = false;
   bool _videoHardwareDecoding = true;
   int _videoBufferSizeMb = defaultVideoBufferMb;
+  int _seekPrewarmSeconds = defaultSeekPrewarmSeconds;
   int _downloadPartMaxAgeHours = defaultDownloadPartMaxAgeHours;
   int _downloadPartMaxMb = defaultDownloadPartMaxMb;
   double _videoLongPressRate = defaultVideoLongPressRate;
@@ -556,6 +564,9 @@ class SettingsService extends ChangeNotifier {
   bool get videoPipEnabled => _videoPipEnabled;
   bool get videoHardwareDecoding => _videoHardwareDecoding;
   int get videoBufferSizeMb => _videoBufferSizeMb;
+
+  /// Seconds of video to prefetch around a seek target; 0 disables it.
+  int get seekPrewarmSeconds => _seekPrewarmSeconds;
 
   int get downloadPartMaxAgeHours => _downloadPartMaxAgeHours;
   int get downloadPartMaxMb => _downloadPartMaxMb;
@@ -1094,6 +1105,9 @@ class SettingsService extends ChangeNotifier {
     _videoHardwareDecoding = _readKvBool(_kVideoHardwareDecoding, true);
     _videoBufferSizeMb = _clampBufferMb(
       _readKvInt(_kVideoBufferSizeMb, defaultVideoBufferMb),
+    );
+    _seekPrewarmSeconds = SeekPrewarmSettings.clampSeconds(
+      _readKvInt(_kSeekPrewarmSeconds, defaultSeekPrewarmSeconds),
     );
     _downloadPartMaxAgeHours =
         (_readKvInt(_kDownloadPartMaxAgeHours, defaultDownloadPartMaxAgeHours))
@@ -1853,6 +1867,15 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setSeekPrewarmSeconds(int seconds) async {
+    _seekPrewarmSeconds = SeekPrewarmSettings.clampSeconds(seconds);
+    RustCoreService.kvSet(
+      _kSeekPrewarmSeconds,
+      _seekPrewarmSeconds.toString(),
+    );
+    notifyListeners();
+  }
+
   Future<void> setDownloadPartMaxAgeHours(int hours) async {
     _downloadPartMaxAgeHours = hours.clamp(1, 720);
     RustCoreService.kvSet(_kDownloadPartMaxAgeHours, _downloadPartMaxAgeHours.toString());
@@ -2164,6 +2187,7 @@ class SettingsService extends ChangeNotifier {
     'video_pip_enabled': _videoPipEnabled,
     'video_hardware_decoding': _videoHardwareDecoding,
     'video_buffer_size_mb': _videoBufferSizeMb,
+    'seek_prewarm_seconds': _seekPrewarmSeconds,
     'download_part_max_age_hours': _downloadPartMaxAgeHours,
     'download_part_max_mb': _downloadPartMaxMb,
     'video_long_press_rate': _videoLongPressRate,
@@ -2491,6 +2515,9 @@ class SettingsService extends ChangeNotifier {
     }
     if (json['video_buffer_size_mb'] is int) {
       await setVideoBufferSizeMb(json['video_buffer_size_mb'] as int);
+    }
+    if (json['seek_prewarm_seconds'] is int) {
+      await setSeekPrewarmSeconds(json['seek_prewarm_seconds'] as int);
     }
     if (json['download_part_max_age_hours'] is int) {
       await setDownloadPartMaxAgeHours(json['download_part_max_age_hours'] as int);
