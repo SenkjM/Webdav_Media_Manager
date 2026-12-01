@@ -99,6 +99,17 @@ class _LocalProxySettingsScreenState extends State<LocalProxySettingsScreen> {
             ),
           ),
           const SizedBox(height: 16),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: settings.proxyDirectLinkVideoEnabled,
+            title: Text(l10n.localProxyDirectVideo),
+            subtitle: Text(l10n.localProxyDirectVideoHint),
+            onChanged: (enabled) =>
+                context.read<SettingsService>().setProxyDirectLinkVideoEnabled(
+                  enabled,
+                ),
+          ),
+          const Divider(height: 24),
           Text(
             l10n.localProxyCacheSize,
             style: Theme.of(context).textTheme.titleMedium,

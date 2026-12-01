@@ -48,7 +48,7 @@ class AppState extends ChangeNotifier {
     userFolders = UserFolderService();
     mangaLibrary = MangaLibraryService();
     accounts = AccountsService();
-    cloudDrive = CloudDriveService(accounts: accounts);
+    cloudDrive = CloudDriveService(accounts: accounts, settings: settings);
     webDav = WebDavService(cloudDrive: cloudDrive);
     playlists = PlaylistService();
     // Built before BackupService: the archive embeds `encodeVaultBytes()`'s

@@ -181,6 +181,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     service.warmup(
       bufferSizeMb: settings.videoBufferSizeMb,
       readAheadSeconds: settings.videoReadAheadSeconds,
+      lavfBufferKb: settings.videoLavfBufferKb,
     );
     final musicPaused = music.pauseForVideo();
     try {
@@ -247,6 +248,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       final player = service.playerForBuffer(
         settings.videoBufferSizeMb,
         readAheadSeconds: settings.videoReadAheadSeconds,
+        lavfBufferKb: settings.videoLavfBufferKb,
       );
       _controller = VideoController(
         player,
@@ -259,6 +261,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
         source,
         bufferSizeMb: settings.videoBufferSizeMb,
         readAheadSeconds: settings.videoReadAheadSeconds,
+        lavfBufferKb: settings.videoLavfBufferKb,
         initialRate: restored,
         player: player,
         autoplay: true,
@@ -437,6 +440,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
         source,
         bufferSizeMb: settings.videoBufferSizeMb,
         readAheadSeconds: settings.videoReadAheadSeconds,
+        lavfBufferKb: settings.videoLavfBufferKb,
         initialRate: rate,
         autoplay: true,
       );

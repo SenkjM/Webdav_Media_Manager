@@ -73,9 +73,11 @@ class VideoPlaybackService extends ChangeNotifier {
   Player playerForBuffer(
     int bufferSizeMb, {
     int readAheadSeconds = VideoReadAheadSettings.defaultSeconds,
+    int lavfBufferKb = VideoLavfBufferSettings.defaultKb,
   }) => _handler.videoPlayerForBuffer(
     bufferSizeMb,
     readAheadSeconds: readAheadSeconds,
+    lavfBufferKb: lavfBufferKb,
   );
 
   /// Create the shared libmpv instance early, with the configured cache size.
@@ -87,8 +89,13 @@ class VideoPlaybackService extends ChangeNotifier {
   void warmup({
     required int bufferSizeMb,
     int readAheadSeconds = VideoReadAheadSettings.defaultSeconds,
+    int lavfBufferKb = VideoLavfBufferSettings.defaultKb,
   }) {
-    playerForBuffer(bufferSizeMb, readAheadSeconds: readAheadSeconds);
+    playerForBuffer(
+      bufferSizeMb,
+      readAheadSeconds: readAheadSeconds,
+      lavfBufferKb: lavfBufferKb,
+    );
   }
 
   /// Take over the media session for [source] and return the video player.
@@ -103,6 +110,7 @@ class VideoPlaybackService extends ChangeNotifier {
     WebDavStreamSource source, {
     required int bufferSizeMb,
     int readAheadSeconds = VideoReadAheadSettings.defaultSeconds,
+    int lavfBufferKb = VideoLavfBufferSettings.defaultKb,
     double? initialRate,
     Player? player,
     bool autoplay = false,
@@ -110,6 +118,7 @@ class VideoPlaybackService extends ChangeNotifier {
     player ??= _handler.videoPlayerForBuffer(
       bufferSizeMb,
       readAheadSeconds: readAheadSeconds,
+      lavfBufferKb: lavfBufferKb,
     );
     await _errorSub?.cancel();
     await _completedSub?.cancel();

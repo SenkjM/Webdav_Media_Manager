@@ -3406,6 +3406,13 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get videoLavfBuffer => '读取块大小';
+
+  @override
+  String get videoLavfBufferHint =>
+      '每次向服务器请求的字节数（demuxer-lavf-buffersize）。libmpv 默认仅 32 KB，在高延迟网盘上会被往返时间拖慢；调大可减少请求次数，代价是每次多取一些数据。修改后下次打开视频生效。';
+
+  @override
   String videoSubtitleSizeCurrent(Object max, Object min, Object size) {
     return '当前 $size sp（范围 $min–$max sp）';
   }
@@ -3418,6 +3425,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get localProxySubtitle => '视频播放的内置字节缓存';
+
+  @override
+  String get localProxyDirectVideo => '直链视频经本地代理播放';
+
+  @override
+  String get localProxyDirectVideoHint =>
+      '开启后，直链网盘的视频也经本地代理读取（1 MiB 块 + 字节缓存），可缓解远端 seek 卡顿；默认关闭，直连更省 CPU 与内存。';
 
   @override
   String get localProxyCacheSize => '缓存大小';
@@ -8727,6 +8741,13 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String get videoLavfBuffer => '讀取區塊大小';
+
+  @override
+  String get videoLavfBufferHint =>
+      '每次向伺服器請求的位元組數（demuxer-lavf-buffersize）。libmpv 預設僅 32 KB，在高延遲網盤上會被往返時間拖慢；調大可減少請求次數，代價是每次多取一些資料。修改後下次開啟影片生效。';
+
+  @override
   String videoSubtitleSizeCurrent(Object max, Object min, Object size) {
     return '目前 $size sp（範圍 $min–$max sp）';
   }
@@ -8739,6 +8760,13 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get localProxySubtitle => '影片播放的內建位元組快取';
+
+  @override
+  String get localProxyDirectVideo => '直鏈影片經本地代理播放';
+
+  @override
+  String get localProxyDirectVideoHint =>
+      '開啟後，直鏈網盤的影片也經本地代理讀取（1 MiB 塊 + 位元組快取），可緩解遠端 seek 卡頓；預設關閉，直連更省 CPU 與記憶體。';
 
   @override
   String get localProxyCacheSize => '快取大小';

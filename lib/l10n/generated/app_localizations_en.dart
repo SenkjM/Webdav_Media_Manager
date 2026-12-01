@@ -3545,6 +3545,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get videoLavfBuffer => 'Read chunk size';
+
+  @override
+  String get videoLavfBufferHint =>
+      'Bytes requested per network read (demuxer-lavf-buffersize). libmpv defaults to 32 KB, which round-trip latency dominates on a remote mount; larger chunks mean fewer requests but more prefetched data. Applies the next time a video opens.';
+
+  @override
   String videoSubtitleSizeCurrent(Object max, Object min, Object size) {
     return 'Current $size sp (range $min–$max sp)';
   }
@@ -3557,6 +3564,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get localProxySubtitle => 'Byte cache used by proxied video playback';
+
+  @override
+  String get localProxyDirectVideo => 'Proxy direct-link video playback';
+
+  @override
+  String get localProxyDirectVideoHint =>
+      'When on, videos from direct-link drivers are read through the local proxy (1 MiB blocks + byte cache), which smooths seeks on remote sources. Off by default; direct playback costs less CPU and memory.';
 
   @override
   String get localProxyCacheSize => 'Cache size';

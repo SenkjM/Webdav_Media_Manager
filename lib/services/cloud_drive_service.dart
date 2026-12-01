@@ -18,6 +18,7 @@ import 'wdmm_vfs/driver_registry.dart';
 import 'resumable_download.dart';
 import 'rust_core_service.dart';
 import 'rust_proxy_bridge.dart';
+import 'settings_service.dart';
 
 /// 云盘 provider 的应用内入口（99 §7）。
 ///
@@ -31,9 +32,14 @@ import 'rust_proxy_bridge.dart';
 /// [WebDavItem] 保留为网络库展示模型：驱动返回的 [CloudFileItem] 由
 /// [_toWebDavItem] 适配，UI 层无感知。
 class CloudDriveService extends ChangeNotifier {
-  CloudDriveService({required AccountsService accounts}) : _accounts = accounts;
+  CloudDriveService({required AccountsService accounts, SettingsService? settings})
+    : _accounts = accounts,
+      _settings = settings;
 
   final AccountsService _accounts;
+
+  /// Optional: when present, the proxy A/B switch comes from user settings.
+  final SettingsService? _settings;
 
   /// accountId → 驱动实例。只含云盘账号。
   final Map<String, WdmmVfs> _drivers = {};
@@ -510,8 +516,10 @@ class CloudDriveService extends ChangeNotifier {
   /// TEMPORARY A/B switch: direct-link videos currently bypass the local
   /// proxy so the libmpv read-ahead setting can be measured on its own.
   /// MustProxy drivers (crypt) still need the proxy and keep using it.
-  /// Flip to `true` to route direct-link videos through the proxy again.
-  static bool get proxyDirectLinkVideoEnabled => false;
+  /// Direct-link videos only use it when the user enables it in
+  ///「设置 → 文件源 → 本地代理」（默认关闭）。
+  bool get proxyDirectLinkVideoEnabled =>
+      _settings?.proxyDirectLinkVideoEnabled ?? false;
 
   Future<WebDavStreamSource?> resolveStreamSource({
     required String remotePath,
@@ -546,16 +554,11 @@ class CloudDriveService extends ChangeNotifier {
         size: item.size,
       );
     }
-    // TEMPORARY A/B switch: direct-link videos bypass the local proxy so the
-    // libmpv read-ahead setting can be measured on its own. MustProxy drivers
-    // (crypt) still go through the proxy — they cannot play without it.
-    // Flip back to `true` once the experiment is done.
-
-
-    // 直链驱动：正常时视频同样经本机 Rust 代理播放（见下面的历史测量）。
-    // 目前 proxyDirectLinkVideoEnabled=false，直链视频暂时直连，用于单独
-    // 评估 libmpv 预读时长；代理路径保留，改回 true 即恢复。
+    // Direct-link video playback is proxied only when the user enables it in
+    //「设置 → 文件源 → 本地代理」(default: off). MustProxy drivers (crypt)
+    // always go through the proxy — they cannot play without it.
     //
+    // Why the switch exists (measured on one NAS file):
     // libmpv 的 demuxer 只读小块（实测 8–32 KiB）。同一 NAS 文件上按 Range
     // 读取的吞吐：8 KiB 0.6 MiB/s、32 KiB 1.9、64 KiB 5.7、1 MiB 44、
     // 4 MiB 68 MiB/s —— 小请求完全被往返延迟支配。seek 后 mpv 只有约 1 s

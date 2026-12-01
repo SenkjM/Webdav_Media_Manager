@@ -71,7 +71,9 @@ class SettingsService extends ChangeNotifier {
   static const _kVideoHardwareDecoding = 'video_hardware_decoding';
   static const _kVideoBufferSizeMb = 'video_buffer_size_mb';
   static const _kVideoReadAheadSeconds = 'video_readahead_seconds';
+  static const _kVideoLavfBufferKb = 'video_lavf_buffer_kb';
   static const _kProxyCacheMb = 'proxy_cache_mb';
+  static const _kProxyDirectLinkVideo = 'proxy_direct_link_video';
   static const _kVideoLongPressRate = 'video_long_press_rate';
   static const _kVideoLastRate = 'video_last_rate';
   static const _kVideoConfirmExit = 'video_confirm_exit';
@@ -198,6 +200,15 @@ class SettingsService extends ChangeNotifier {
       VideoReadAheadSettings.defaultSeconds;
   static const List<int> videoReadAheadPresets =
       VideoReadAheadSettings.presets;
+
+  /// libmpv `demuxer-lavf-buffersize` clamp [32 KiB, 10 MiB]; default 32 KiB
+  /// (libmpv's own default).
+  static const int minVideoLavfBufferKb = VideoLavfBufferSettings.minKb;
+  static const int maxVideoLavfBufferKb = VideoLavfBufferSettings.maxKb;
+  static const int defaultVideoLavfBufferKb =
+      VideoLavfBufferSettings.defaultKb;
+  static const List<int> videoLavfBufferPresets =
+      VideoLavfBufferSettings.presets;
 
   /// In-process Rust proxy byte-range cache budget, in MB.
   static const int minProxyCacheMb = ProxyCacheSettings.minMb;
@@ -360,7 +371,9 @@ class SettingsService extends ChangeNotifier {
   bool _videoHardwareDecoding = true;
   int _videoBufferSizeMb = defaultVideoBufferMb;
   int _videoReadAheadSeconds = defaultVideoReadAheadSeconds;
+  int _videoLavfBufferKb = defaultVideoLavfBufferKb;
   int _proxyCacheMb = defaultProxyCacheMb;
+  bool _proxyDirectLinkVideoEnabled = false;
   int _downloadPartMaxAgeHours = defaultDownloadPartMaxAgeHours;
   int _downloadPartMaxMb = defaultDownloadPartMaxMb;
   double _videoLongPressRate = defaultVideoLongPressRate;
@@ -582,8 +595,16 @@ class SettingsService extends ChangeNotifier {
   /// Seconds of video libmpv keeps buffered ahead (`demuxer-readahead-secs`).
   int get videoReadAheadSeconds => _videoReadAheadSeconds;
 
+  /// Bytes per HTTP range read (`demuxer-lavf-buffersize`, in KiB).
+  int get videoLavfBufferKb => _videoLavfBufferKb;
+
   /// Budget of the in-process Rust proxy byte-range cache, in MB.
   int get proxyCacheMb => _proxyCacheMb;
+
+  /// Route direct-link (non-MustProxy) video playback through the local
+  /// Rust proxy. Off by default: the proxy costs a local memory copy but
+  /// turns libmpv's latency-bound small HTTP reads into 4 MiB block reads.
+  bool get proxyDirectLinkVideoEnabled => _proxyDirectLinkVideoEnabled;
 
   int get downloadPartMaxAgeHours => _downloadPartMaxAgeHours;
   int get downloadPartMaxMb => _downloadPartMaxMb;
@@ -1126,8 +1147,15 @@ class SettingsService extends ChangeNotifier {
     _videoReadAheadSeconds = VideoReadAheadSettings.clampSeconds(
       _readKvInt(_kVideoReadAheadSeconds, defaultVideoReadAheadSeconds),
     );
+    _videoLavfBufferKb = VideoLavfBufferSettings.clampKb(
+      _readKvInt(_kVideoLavfBufferKb, defaultVideoLavfBufferKb),
+    );
     _proxyCacheMb = ProxyCacheSettings.clampMb(
       _readKvInt(_kProxyCacheMb, defaultProxyCacheMb),
+    );
+    _proxyDirectLinkVideoEnabled = _readKvBool(
+      _kProxyDirectLinkVideo,
+      false,
     );
     applyProxyCacheBudget();
     _downloadPartMaxAgeHours =
@@ -1897,6 +1925,18 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setVideoLavfBufferKb(int kb) async {
+    _videoLavfBufferKb = VideoLavfBufferSettings.clampKb(kb);
+    RustCoreService.kvSet(_kVideoLavfBufferKb, _videoLavfBufferKb.toString());
+    notifyListeners();
+  }
+
+  Future<void> setProxyDirectLinkVideoEnabled(bool enabled) async {
+    _proxyDirectLinkVideoEnabled = enabled;
+    RustCoreService.kvSet(_kProxyDirectLinkVideo, enabled.toString());
+    notifyListeners();
+  }
+
   /// Persist the proxy cache budget and resize the live Rust cache.
   Future<void> setProxyCacheMb(int mb) async {
     _proxyCacheMb = ProxyCacheSettings.clampMb(mb);
@@ -2224,7 +2264,9 @@ class SettingsService extends ChangeNotifier {
     'video_hardware_decoding': _videoHardwareDecoding,
     'video_buffer_size_mb': _videoBufferSizeMb,
     'video_readahead_seconds': _videoReadAheadSeconds,
+    'video_lavf_buffer_kb': _videoLavfBufferKb,
     'proxy_cache_mb': _proxyCacheMb,
+    'proxy_direct_link_video': _proxyDirectLinkVideoEnabled,
     'download_part_max_age_hours': _downloadPartMaxAgeHours,
     'download_part_max_mb': _downloadPartMaxMb,
     'video_long_press_rate': _videoLongPressRate,
@@ -2556,8 +2598,16 @@ class SettingsService extends ChangeNotifier {
     if (json['video_readahead_seconds'] is int) {
       await setVideoReadAheadSeconds(json['video_readahead_seconds'] as int);
     }
+    if (json['video_lavf_buffer_kb'] is int) {
+      await setVideoLavfBufferKb(json['video_lavf_buffer_kb'] as int);
+    }
     if (json['proxy_cache_mb'] is int) {
       await setProxyCacheMb(json['proxy_cache_mb'] as int);
+    }
+    if (json['proxy_direct_link_video'] is bool) {
+      await setProxyDirectLinkVideoEnabled(
+        json['proxy_direct_link_video'] as bool,
+      );
     }
     if (json['download_part_max_age_hours'] is int) {
       await setDownloadPartMaxAgeHours(json['download_part_max_age_hours'] as int);

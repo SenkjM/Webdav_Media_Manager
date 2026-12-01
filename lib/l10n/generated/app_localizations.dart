@@ -5909,6 +5909,18 @@ abstract class AppLocalizations {
   /// **'{seconds} 秒'**
   String videoReadAheadValue(Object seconds);
 
+  /// No description provided for @videoLavfBuffer.
+  ///
+  /// In zh, this message translates to:
+  /// **'读取块大小'**
+  String get videoLavfBuffer;
+
+  /// No description provided for @videoLavfBufferHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'每次向服务器请求的字节数（demuxer-lavf-buffersize）。libmpv 默认仅 32 KB，在高延迟网盘上会被往返时间拖慢；调大可减少请求次数，代价是每次多取一些数据。修改后下次打开视频生效。'**
+  String get videoLavfBufferHint;
+
   /// No description provided for @videoSubtitleSizeCurrent.
   ///
   /// In zh, this message translates to:
@@ -5932,6 +5944,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'视频播放的内置字节缓存'**
   String get localProxySubtitle;
+
+  /// No description provided for @localProxyDirectVideo.
+  ///
+  /// In zh, this message translates to:
+  /// **'直链视频经本地代理播放'**
+  String get localProxyDirectVideo;
+
+  /// No description provided for @localProxyDirectVideoHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启后，直链网盘的视频也经本地代理读取（1 MiB 块 + 字节缓存），可缓解远端 seek 卡顿；默认关闭，直连更省 CPU 与内存。'**
+  String get localProxyDirectVideoHint;
 
   /// No description provided for @localProxyCacheSize.
   ///

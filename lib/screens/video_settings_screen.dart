@@ -22,6 +22,8 @@ class _VideoSettingsScreenState extends State<VideoSettingsScreen> {
   late double _bufferMb = SettingsService.defaultVideoBufferMb.toDouble();
   late double _readAheadSecs =
       SettingsService.defaultVideoReadAheadSeconds.toDouble();
+  late double _lavfBufferKb =
+      SettingsService.defaultVideoLavfBufferKb.toDouble();
   late final TextEditingController _depthController;
   late final TextEditingController _subtitleSubdirController;
 
@@ -34,6 +36,7 @@ class _VideoSettingsScreenState extends State<VideoSettingsScreen> {
       final settings = context.read<SettingsService>();
       _bufferMb = settings.videoBufferSizeMb.toDouble();
       _readAheadSecs = settings.videoReadAheadSeconds.toDouble();
+      _lavfBufferKb = settings.videoLavfBufferKb.toDouble();
       _depthController.text = '${settings.videoPlaylistMaxDepth}';
       _subtitleSubdirController.text = settings.videoSubtitleSubdir;
     });
@@ -84,6 +87,17 @@ class _VideoSettingsScreenState extends State<VideoSettingsScreen> {
     );
   }
 
+  Future<void> _applyLavfBuffer(int kb) async {
+    await context.read<SettingsService>().setVideoLavfBufferKb(kb);
+    if (!mounted) return;
+    setState(
+      () => _lavfBufferKb = context
+          .read<SettingsService>()
+          .videoLavfBufferKb
+          .toDouble(),
+    );
+  }
+
   Future<void> _applyDepth() async {
     final raw = int.tryParse(_depthController.text.trim());
     if (raw == null) return;
@@ -91,6 +105,18 @@ class _VideoSettingsScreenState extends State<VideoSettingsScreen> {
     if (!mounted) return;
     _depthController.text =
         '${context.read<SettingsService>().videoPlaylistMaxDepth}';
+  }
+
+  /// 32 KB / 256 KB / 1 MB / 10 MB, so chips stay readable.
+  String _lavfBufferLabel(int kb) {
+    final clamped = SettingsService.minVideoLavfBufferKb > kb
+        ? SettingsService.minVideoLavfBufferKb
+        : kb;
+    if (clamped < 1024) return '$clamped KB';
+    final mb = clamped / 1024.0;
+    return mb == mb.roundToDouble()
+        ? '${mb.round()} MB'
+        : '${mb.toStringAsFixed(1)} MB';
   }
 
   @override
@@ -285,6 +311,59 @@ class _VideoSettingsScreenState extends State<VideoSettingsScreen> {
                   AppLocalizations.of(
                     context,
                   )!.videoReadAheadValue(_readAheadSecs.round()),
+                  textAlign: TextAlign.end,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          Text(
+            AppLocalizations.of(context)!.videoLavfBuffer,
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(color: Theme.of(context).colorScheme.primary),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            AppLocalizations.of(context)!.videoLavfBufferHint,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final preset in SettingsService.videoLavfBufferPresets)
+                ChoiceChip(
+                  label: Text(_lavfBufferLabel(preset)),
+                  selected: settings.videoLavfBufferKb == preset,
+                  onSelected: (_) {
+                    setState(() => _lavfBufferKb = preset.toDouble());
+                    _applyLavfBuffer(preset);
+                  },
+                ),
+            ],
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Slider(
+                  min: SettingsService.minVideoLavfBufferKb.toDouble(),
+                  max: SettingsService.maxVideoLavfBufferKb.toDouble(),
+                  value: _lavfBufferKb.clamp(
+                    SettingsService.minVideoLavfBufferKb.toDouble(),
+                    SettingsService.maxVideoLavfBufferKb.toDouble(),
+                  ),
+                  label: _lavfBufferLabel(_lavfBufferKb.round()),
+                  onChanged: (v) => setState(() => _lavfBufferKb = v),
+                  onChangeEnd: (v) => _applyLavfBuffer(v.round()),
+                ),
+              ),
+              SizedBox(
+                width: 72,
+                child: Text(
+                  _lavfBufferLabel(_lavfBufferKb.round()),
                   textAlign: TextAlign.end,
                 ),
               ),

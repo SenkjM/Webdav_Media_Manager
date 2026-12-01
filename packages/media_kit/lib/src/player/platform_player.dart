@@ -518,6 +518,21 @@ class PlayerConfiguration {
   /// Default: `5` seconds.
   final int readAheadSeconds;
 
+  /// Sets the size of the stream read buffer allocated for libavformat, in
+  /// bytes. This maps to mpv's `--demuxer-lavf-buffersize` (FFmpeg AVIO
+  /// buffer, upstream default `32768`).
+  ///
+  /// This controls how many bytes each HTTP range request asks for. Larger
+  /// values amortise round-trip latency on high-latency mounts (WebDAV over
+  /// WAN), at the cost of extra prefetch traffic per read.
+  ///
+  /// NOTE: WDMM vendor patch; upstream media_kit does not expose this knob.
+  ///
+  /// `0` keeps libmpv's own default (`32768`).
+  ///
+  /// Default: `0`.
+  final int lavfBufferBytes;
+
   /// Sets the list of allowed protocols for native backend.
   ///
   /// Default: `['file', 'tcp', 'tls', 'http', 'https', 'crypto', 'data']`.
@@ -540,6 +555,7 @@ class PlayerConfiguration {
     this.logLevel = MPVLogLevel.error,
     this.bufferSize = 32 * 1024 * 1024,
     this.readAheadSeconds = 5,
+    this.lavfBufferBytes = 0,
     this.protocolWhitelist = const [
       'udp',
       'rtp',

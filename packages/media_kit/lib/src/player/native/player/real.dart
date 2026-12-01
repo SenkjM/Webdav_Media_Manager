@@ -2426,6 +2426,12 @@ class NativePlayer extends PlatformPlayer {
           'demuxer-max-back-bytes': configuration.bufferSize.toString(),
           'demuxer-readahead-secs':
               configuration.readAheadSeconds.toString(),
+          // WDMM vendor patch: libavformat's stream read buffer
+          // (mpv `--demuxer-lavf-buffersize`). Larger values make each HTTP
+          // range request bigger and amortise remote-mount round trips.
+          if (configuration.lavfBufferBytes > 0)
+            'demuxer-lavf-buffersize':
+                configuration.lavfBufferBytes.toString(),
           if (configuration.vo != null) 'vo': '${configuration.vo}',
           'demuxer-lavf-o': [
             'seg_max_retry=5',
