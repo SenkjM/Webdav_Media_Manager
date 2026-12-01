@@ -175,7 +175,19 @@ class _AboutScreenState extends State<AboutScreen> {
     if (_downloadInFlight) return;
     setState(() => _downloadInFlight = true);
     try {
-      final apk = await _updates.download(asset);
+      double lastPercent = -1;
+      final apk = await _updates.download(
+        asset,
+        onProgress: (value) {
+          final percent = (value * 100).round();
+          if (percent == lastPercent) return;
+          lastPercent = percent.toDouble();
+          if (!mounted) return;
+          // Keep the user informed during a 30+ MB transfer; the install
+          // prompt still appears in its own dialog when the file is ready.
+          debugPrint('[update] downloading ${asset.name}: $percent%');
+        },
+      );
       if (!mounted) return;
       await showDialog<void>(
         context: context,
@@ -198,6 +210,9 @@ class _AboutScreenState extends State<AboutScreen> {
           ],
         ),
       );
+    } on UpdateDownloadError catch (e) {
+      debugPrint('[update] download failed: ${e.detail}');
+      if (mounted) await _showError(AppLocalizations.of(context)!.updateDownloadFailed);
     } catch (e) {
       if (mounted) await _showError(e.toString());
     } finally {

@@ -1609,6 +1609,7 @@
   "updateNoCompatibleApk": "This release has no APK for this device architecture.",
   "updateUnsupported": "In-app updates are available only in the production Android app.",
   "updateCheckFailed": "Update check failed: the update server could not be reached or its address did not resolve. Check your network and try again.",
+"updateDownloadFailed": "Update download failed: the download server could not be reached or its address did not resolve. Check your network and try again.",
   "updateFailed": "Update failed: {error}",
   "aboutUpdateChannelStable": "Stable",
   "aboutUpdateChannelPreview": "Preview",

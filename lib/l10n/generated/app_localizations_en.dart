@@ -5149,6 +5149,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Update check failed: the update server could not be reached or its address did not resolve. Check your network and try again.';
 
   @override
+  String get updateDownloadFailed =>
+      'Update download failed: the download server could not be reached or its address did not resolve. Check your network and try again.';
+
+  @override
   String updateFailed(Object error) {
     return 'Update failed: $error';
   }

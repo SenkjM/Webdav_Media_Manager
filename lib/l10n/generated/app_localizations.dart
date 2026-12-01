@@ -8716,6 +8716,12 @@ abstract class AppLocalizations {
   /// **'检查更新失败：无法连接更新服务器或网络解析异常，请检查网络后重试。'**
   String get updateCheckFailed;
 
+  /// No description provided for @updateDownloadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载更新包失败：无法连接下载服务器或网络解析异常，请检查网络后重试。'**
+  String get updateDownloadFailed;
+
   /// No description provided for @updateFailed.
   ///
   /// In zh, this message translates to:

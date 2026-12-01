@@ -145,6 +145,23 @@ void main() {
     expect(error.toString(), contains('worker and github fallback failed'));
   });
 
+  test('DoH answer yields only IPv4 A records', () {
+    const body = '{"Status":0,"Answer":['
+        '{"name":"github.com","type":1,"TTL":60,"data":"140.82.112.3"},'
+        '{"name":"github.com","type":1,"TTL":60,"data":"140.82.113.3"},'
+        '{"name":"github.com","type":28,"TTL":60,"data":"2606:50c0:8000::153"}]}';
+    expect(parseAliDnsAnswer(body), ['140.82.112.3', '140.82.113.3']);
+  });
+
+  test('DoH rejects errors, bad JSON and junk addresses', () {
+    expect(parseAliDnsAnswer('{"Status":3}'), isEmpty);
+    expect(parseAliDnsAnswer('not json'), isEmpty);
+    expect(
+      parseAliDnsAnswer('{"Status":0,"Answer":[{"type":1,"data":"nope"}]}'),
+      isEmpty,
+    );
+  });
+
   test('prefers an exact ABI APK then the universal arm APK', () {
     const arm = UpdateAsset(
       name: 'app-arm.apk',

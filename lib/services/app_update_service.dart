@@ -1,12 +1,45 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
+
+/// Parse AliDNS' JSON DoH answer (`https://223.5.5.5/resolve?name=…&type=A`).
+///
+/// Returns the IPv4 literals from `Answer[]` when `Status == 0`; anything else
+/// (bad JSON, non-zero status, AAAA/other records) is ignored so the caller can
+/// fall back to the platform resolver.
+@visibleForTesting
+List<String> parseAliDnsAnswer(String body) {
+  Object? decoded;
+  try {
+    decoded = jsonDecode(body);
+  } catch (_) {
+    return const [];
+  }
+  if (decoded is! Map) return const [];
+  final status = decoded['Status'];
+  if (status is int && status != 0) return const [];
+  final answers = decoded['Answer'];
+  if (answers is! List) return const [];
+  final ips = <String>[];
+  for (final answer in answers) {
+    if (answer is! Map) continue;
+    if (answer['type'] != 1) continue;
+    final data = answer['data'];
+    if (data is! String) continue;
+    final ip = data.trim();
+    if (InternetAddress.tryParse(ip) == null) continue;
+    ips.add(ip);
+  }
+  return ips;
+}
 
 /// Checks releases. It is deliberately manual: nothing calls [check] except
 /// the About action.
@@ -52,6 +85,137 @@ class AppUpdateService {
 
   final Dio _dio;
   final MethodChannel _channel;
+
+  /// Download path only. GitHub release assets are served from
+  /// `github.com` → `release-assets.githubusercontent.com`, and on some
+  /// networks the platform resolver fails for those hosts while the rest of
+  /// the internet still works ("Failed host lookup: 'github.com'"). The
+  /// client below resolves the host itself (system resolver, then AliDNS over
+  /// DoH) and pins the TLS connection to the resolved IPv4 with the correct
+  /// SNI, which keeps certificate validation intact.
+  late final Dio _downloadDio = _buildDownloadDio();
+  final Map<String, _DnsCacheEntry> _dnsCache = {};
+
+  static const _dnsCacheTtl = Duration(minutes: 10);
+  static const _dohEndpoint = 'https://223.5.5.5/resolve';
+
+  Dio _buildDownloadDio() {
+    final dio = Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 10),
+        receiveTimeout: const Duration(seconds: 60),
+        followRedirects: true,
+      ),
+    );
+    dio.httpClientAdapter = IOHttpClientAdapter(
+      createHttpClient: _buildDownloadClient,
+    );
+    return dio;
+  }
+
+  HttpClient _buildDownloadClient() {
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 10)
+      ..idleTimeout = const Duration(seconds: 15);
+    client.connectionFactory = (uri, proxyHost, proxyPort) {
+      return Future<ConnectionTask<Socket>>.value(
+        ConnectionTask.fromSocket<Socket>(_openPinned(uri), () {}),
+      );
+    };
+    return client;
+  }
+
+  /// Connect to [uri]'s host by pinned IP, wrapped in TLS for https.
+  Future<Socket> _openPinned(Uri uri) async {
+    final host = uri.host;
+    final port = uri.hasPort
+        ? uri.port
+        : (uri.scheme == 'https' ? 443 : 80);
+    final ips = await _resolveHost(host);
+    Object? lastError;
+    for (final ip in ips.take(3)) {
+      Socket? raw;
+      try {
+        raw = await Socket.connect(
+          ip,
+          port,
+          timeout: const Duration(seconds: 4),
+        );
+        if (uri.scheme != 'https') return raw;
+        return await SecureSocket.secure(
+          raw,
+          host: host,
+          supportedProtocols: const ['http/1.1'],
+        );
+      } catch (e) {
+        lastError = e;
+        raw?.destroy();
+      }
+    }
+    // Pinned attempts failed: let the platform resolver have the last word so
+    // a working system DNS is never made worse by this fallback.
+    try {
+      if (uri.scheme == 'https') {
+        return await SecureSocket.connect(
+          host,
+          port,
+          timeout: const Duration(seconds: 6),
+        );
+      }
+      return await Socket.connect(host, port, timeout: const Duration(seconds: 6));
+    } catch (e) {
+      lastError ??= e;
+    }
+    throw lastError is SocketException
+        ? lastError
+        : SocketException('connect $host:$port failed: $lastError');
+  }
+
+  Future<List<InternetAddress>> _resolveHost(String host) async {
+    final cached = _dnsCache[host];
+    if (cached != null &&
+        DateTime.now().difference(cached.at) < _dnsCacheTtl) {
+      return cached.ips;
+    }
+    try {
+      final system = await InternetAddress.lookup(
+        host,
+        type: InternetAddressType.IPv4,
+      ).timeout(const Duration(seconds: 3));
+      if (system.isNotEmpty) return _cacheHost(host, system);
+    } catch (_) {
+      // Fall through to DoH.
+    }
+    try {
+      final doh = await _dohLookup(host);
+      if (doh.isNotEmpty) return _cacheHost(host, doh);
+    } catch (e) {
+      debugPrint('[update] DoH lookup for $host failed: $e');
+    }
+    return const [];
+  }
+
+  List<InternetAddress> _cacheHost(String host, List<InternetAddress> ips) {
+    _dnsCache[host] = _DnsCacheEntry(ips: ips, at: DateTime.now());
+    return ips;
+  }
+
+  Future<List<InternetAddress>> _dohLookup(String host) async {
+    final response = await _dio.get<String>(
+      _dohEndpoint,
+      queryParameters: {'name': host, 'type': 'A'},
+      options: Options(
+        responseType: ResponseType.plain,
+        headers: const {'Accept': 'application/dns-json'},
+        connectTimeout: const Duration(seconds: 4),
+        receiveTimeout: const Duration(seconds: 6),
+      ),
+    );
+    return [
+      for (final ip in parseAliDnsAnswer(response.data ?? ''))
+        InternetAddress(ip),
+    ];
+  }
 
   Future<UpdateCheckResult> check({
     CancelToken? cancelToken,
@@ -204,33 +368,91 @@ class AppUpdateService {
   Future<File> download(
     UpdateAsset asset, {
     ValueChanged<double>? onProgress,
+    Directory? targetDirectory,
   }) async {
-    final root = await getTemporaryDirectory();
+    final root = targetDirectory ?? await getTemporaryDirectory();
     final dir = Directory('${root.path}${Platform.pathSeparator}updates');
     await dir.create(recursive: true);
     final safeName = asset.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-    final target = File('$dir${Platform.pathSeparator}$safeName');
-    if (await target.exists()) await target.delete();
-    await _dio.download(
-      asset.url,
-      target.path,
-      onReceiveProgress: (received, total) {
-        if (total > 0) onProgress?.call(received / total);
-      },
-      options: Options(headers: const {'Accept': 'application/octet-stream'}),
-    );
+    final target = File('${dir.path}${Platform.pathSeparator}$safeName');
+
+    // github.com is the host mobile networks most often fail to resolve or
+    // route, while api.github.com and the signed blob host usually work. Try
+    // the API asset URL first, then the browser URL, each once with the system
+    // resolver and once with the DoH-pinned client; two rounds in total.
+    final urls = <String>[
+      if (asset.apiUrl != null && asset.apiUrl!.isNotEmpty) asset.apiUrl!,
+      if (asset.url.isNotEmpty) asset.url,
+    ];
+    if (urls.isEmpty) {
+      throw const UpdateDownloadError('release has no downloadable asset URL');
+    }
+    DioException? lastError;
+    for (var round = 0; round < 2; round++) {
+      for (final url in urls) {
+        for (final pinned in [false, true]) {
+          if (await target.exists()) await target.delete();
+          final dio = pinned ? _downloadDio : _dio;
+          try {
+            await dio.download(
+              url,
+              target.path,
+              onReceiveProgress: (received, total) {
+                if (total > 0) onProgress?.call(received / total);
+              },
+              options: Options(
+                headers: const {'Accept': 'application/octet-stream'},
+                receiveTimeout: const Duration(seconds: 60),
+                connectTimeout: const Duration(seconds: 10),
+              ),
+            );
+            if (await target.exists() && await target.length() > 0) {
+              break;
+            }
+            throw DioException(
+              requestOptions: RequestOptions(path: url),
+              type: DioExceptionType.unknown,
+              message: 'download produced an empty file',
+            );
+          } on DioException catch (e) {
+            lastError = e;
+            onProgress?.call(0);
+            debugPrint(
+              '[update] download $url (${pinned ? 'pinned' : 'system'}) '
+              'failed: ${_describeDownloadFailure(e)}',
+            );
+          }
+        }
+        if (await target.exists() && await target.length() > 0) break;
+      }
+      if (await target.exists() && await target.length() > 0) break;
+      onProgress?.call(0);
+      await Future<void>.delayed(Duration(milliseconds: 700 * (round + 1)));
+    }
+
     if (!await target.exists() || await target.length() <= 0) {
-      throw StateError('APK download did not produce a file');
+      throw UpdateDownloadError(
+        lastError == null
+            ? 'APK download did not produce a file'
+            : _describeDownloadFailure(lastError),
+      );
     }
     final expected = asset.sha256;
     if (expected != null) {
       final actual = (await sha256.bind(target.openRead()).first).toString();
       if (actual.toLowerCase() != expected.toLowerCase()) {
         await target.delete();
-        throw StateError('APK SHA-256 mismatch');
+        throw const UpdateDownloadError('APK SHA-256 mismatch');
       }
     }
     return target;
+  }
+
+  static String _describeDownloadFailure(DioException e) {
+    final status = e.response?.statusCode;
+    if (status != null) return 'HTTP $status for ${e.requestOptions.uri.host}';
+    return '${e.type.name} for ${e.requestOptions.uri.host}: '
+        '${e.message ?? e.error ?? 'unknown'}';
   }
 
   Future<UpdateInstallResult> install(File apk) async {
@@ -269,6 +491,25 @@ class UpdateCheckNetworkError implements Exception {
 
   @override
   String toString() => 'UpdateCheckNetworkError: $detail';
+}
+
+/// The update APK could not be fetched (DNS/connect/TLS/HTTP failure), as
+/// opposed to a broken release document. The UI shows a localized message and
+/// the detail goes to logcat under the `[update]` prefix.
+class UpdateDownloadError implements Exception {
+  const UpdateDownloadError(this.detail);
+
+  final String detail;
+
+  @override
+  String toString() => 'UpdateDownloadError: $detail';
+}
+
+class _DnsCacheEntry {
+  const _DnsCacheEntry({required this.ips, required this.at});
+
+  final List<InternetAddress> ips;
+  final DateTime at;
 }
 
 sealed class UpdateCheckResult {
@@ -444,20 +685,32 @@ class UpdateAsset {
     required this.name,
     required this.url,
     required this.sha256,
+    this.apiUrl,
   });
   factory UpdateAsset.fromJson(Map<String, dynamic> json) {
     final digest = json['digest'] as String?;
+    final api = json['url'] as String?;
     return UpdateAsset(
       name: json['name'] as String? ?? '',
       url: json['browser_download_url'] as String? ?? '',
       sha256: digest?.startsWith('sha256:') == true
           ? digest!.substring(7)
           : null,
+      // The release document carries the asset API URL as well. It resolves to
+      // the same file via a 302 to the signed blob host, but through
+      // api.github.com instead of github.com — the host that mobile networks
+      // most often fail to resolve.
+      apiUrl: api != null && api.startsWith('https://api.github.com/')
+          ? api
+          : null,
     );
   }
   final String name;
   final String url;
   final String? sha256;
+
+  /// `https://api.github.com/repos/…/releases/assets/<id>` when available.
+  final String? apiUrl;
 }
 
 class AppVersion implements Comparable<AppVersion> {
