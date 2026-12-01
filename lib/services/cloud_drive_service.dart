@@ -279,8 +279,13 @@ class CloudDriveService extends ChangeNotifier {
     final account = _requireAccount(accountId);
     final remote = joinRemotePath(account, path);
     final files = await driver.list(remote);
+    // Keep [WebDavItem.path] relative to the account's file-source root. The
+    // UI feeds these paths back into this service, and every public method
+    // applies [joinRemotePath] exactly once; building them from [remote] (which
+    // already contains the source root) made the root prepend itself again on
+    // every navigation level (`/dav` + `/dav/sub` -> `/dav/dav/sub`).
     final items = <WebDavItem>[
-      for (final f in files) _toWebDavItem(f, remote, types),
+      for (final f in files) _toWebDavItem(f, path, types),
     ];
     items.sort((a, b) {
       if (a.isDirectory != b.isDirectory) {
@@ -527,36 +532,31 @@ class CloudDriveService extends ChangeNotifier {
       if (item.size <= 0) {
         throw WdmmVfsException('err.streamSizeUnknown|$name');
       }
-      final proxyPort = RustProxyBridge.start(bindMode: 'loopback');
-      if (proxyPort == null) {
-        throw StateError('[cloud] Rust proxy could not be started');
-      }
-      final reply = RustCoreService.proxyRegisterAccount(
+      return _proxyStreamSource(
         accountId: accountId,
         remotePath: remotePath,
         name: name,
-        size: item.size,
-      );
-      if (reply == null || reply.startsWith('error:')) {
-        throw StateError(
-          '[cloud] wdmm_proxy_register_account failed for "$remotePath": $reply',
-        );
-      }
-      final reg = jsonDecode(reply) as Map<String, dynamic>;
-      final token = reg['token'] as String;
-      final host = (reg['host'] as String?) ?? '127.0.0.1';
-      final port = reg['port'] as int;
-      final pathTemplate = reg['path_template'] as String;
-      _accountStreamTokens.add(token);
-      return WebDavStreamSource(
-        uri: 'http://$host:$port$pathTemplate',
-        headers: const {},
-        name: name,
-        remotePath: remotePath,
-        accountId: accountId,
         kind: streamKind,
         size: item.size,
-        viaProxy: true,
+      );
+    }
+    // 直链驱动：视频同样经本机 Rust 代理播放。
+    //
+    // libmpv 的 demuxer 只读小块（实测 8–32 KiB）。同一 NAS 文件上按 Range
+    // 读取的吞吐：8 KiB 0.6 MiB/s、32 KiB 1.9、64 KiB 5.7、1 MiB 44、
+    // 4 MiB 68 MiB/s —— 小请求完全被往返延迟支配。seek 后 mpv 只有约 1 s
+    // 的预读窗口，用几十 KiB 的请求回填跟不上 6 Mbps，日志里表现为每
+    // 0.4 s 一次 `Enter buffering (100% -> 66%)`，即「seek 后持续卡顿」。
+    // 走本地代理后，libmpv 的小 Range 由 Rust 按 1 MiB 块向 NAS 取并留在
+    // 字节缓存里，本地命中是内存拷贝；seek 预取也直接预热这份缓存。
+    // 音频/字幕仍用直链（音频码率低，小请求足够）。
+    if (streamKind == StreamKind.video && item.size > 0) {
+      return _proxyStreamSource(
+        accountId: accountId,
+        remotePath: remotePath,
+        name: name,
+        kind: streamKind,
+        size: item.size,
       );
     }
     return WebDavStreamSource(
@@ -567,6 +567,52 @@ class CloudDriveService extends ChangeNotifier {
       accountId: accountId,
       kind: streamKind,
       size: item.size,
+    );
+  }
+
+  /// Register [remotePath] with the in-process Rust proxy and return the
+  /// loopback URL media_kit can play.
+  ///
+  /// The proxy resolves the driver by account id and serves byte ranges from
+  /// the process-wide block cache, so libmpv's many small reads never pay the
+  /// per-request round trip of the remote server.
+  WebDavStreamSource _proxyStreamSource({
+    required String accountId,
+    required String remotePath,
+    required String name,
+    required StreamKind kind,
+    required int size,
+  }) {
+    final proxyPort = RustProxyBridge.start(bindMode: 'loopback');
+    if (proxyPort == null) {
+      throw StateError('[cloud] Rust proxy could not be started');
+    }
+    final reply = RustCoreService.proxyRegisterAccount(
+      accountId: accountId,
+      remotePath: remotePath,
+      name: name,
+      size: size,
+    );
+    if (reply == null || reply.startsWith('error:')) {
+      throw StateError(
+        '[cloud] wdmm_proxy_register_account failed for "$remotePath": $reply',
+      );
+    }
+    final reg = jsonDecode(reply) as Map<String, dynamic>;
+    final token = reg['token'] as String;
+    final host = (reg['host'] as String?) ?? '127.0.0.1';
+    final port = reg['port'] as int;
+    final pathTemplate = reg['path_template'] as String;
+    _accountStreamTokens.add(token);
+    return WebDavStreamSource(
+      uri: 'http://$host:$port$pathTemplate',
+      headers: const {},
+      name: name,
+      remotePath: remotePath,
+      accountId: accountId,
+      kind: kind,
+      size: size,
+      viaProxy: true,
     );
   }
 
@@ -609,23 +655,46 @@ class CloudDriveService extends ChangeNotifier {
   }
 
   /// worker FileItem → 网络库展示模型。目录条目永远没有 rawUrl。
+  ///
+  /// [parentPath] is **account-relative** (the same value the caller passed to
+  /// [listDirectory]), never the source-root-joined remote path — see the
+  /// comment in [listDirectory].
   WebDavItem _toWebDavItem(
     CloudFileItem f,
     String parentPath,
     FileTypeConfig types,
   ) {
-    var itemPath = parentPath.endsWith('/')
-        ? '$parentPath${f.name}'
-        : '$parentPath/${f.name}';
-    if (!itemPath.startsWith('/')) itemPath = '/$itemPath';
+    final itemPath = relativeItemPath(parentPath, f.name, isDirectory: f.isDir);
     return WebDavItem(
       name: f.name,
-      path: f.isDir && !itemPath.endsWith('/') ? '$itemPath/' : itemPath,
+      path: itemPath,
       isDirectory: f.isDir,
       size: f.size,
       modified: f.modified,
       category: f.isDir ? FileCategory.other : types.categoryFor(f.name),
     );
+  }
+
+  /// Item path relative to the account's file-source root.
+  ///
+  /// The source root is only ever applied by [joinRemotePath]; everything the
+  /// UI keeps (and feeds back) must stay relative, otherwise navigating one
+  /// level down prepends the root twice (`/dav` + `/dav/sub` = `/dav/dav/sub`).
+  @visibleForTesting
+  static String relativeItemPath(
+    String parentPath,
+    String name, {
+    required bool isDirectory,
+  }) {
+    var parent = parentPath.trim();
+    if (parent.isEmpty) parent = '/';
+    if (!parent.startsWith('/')) parent = '/$parent';
+    while (parent.length > 1 && parent.endsWith('/')) {
+      parent = parent.substring(0, parent.length - 1);
+    }
+    final itemPath = parent == '/' ? '/$name' : '$parent/$name';
+    if (isDirectory && !itemPath.endsWith('/')) return '$itemPath/';
+    return itemPath;
   }
 }
 

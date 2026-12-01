@@ -210,7 +210,11 @@ class MusicAudioHandler extends BaseAudioHandler with SeekHandler {
       unawaited(existing.dispose());
     }
     final player = Player(
-      configuration: PlayerConfiguration(bufferSize: VideoBufferSettings.bytesFor(mb)),
+      configuration: PlayerConfiguration(
+        bufferSize: VideoBufferSettings.bytesFor(mb),
+        // TEMPORARY diagnostics: mpv log lines feed seek_diag.log so post-seek
+        // decoder/audio stalls can be attributed. Revert with the diagnostics.
+      ),
     );
     _notifLog('video player created (cache ${mb}MB)');
     _videoPlayer = player;
@@ -269,6 +273,9 @@ class MusicAudioHandler extends BaseAudioHandler with SeekHandler {
 
   /// Suppresses transient stream events while a source swap is in flight.
   bool _gateEvents = false;
+  /// True while the media session is released because the video screen went to
+  /// the background with background playback disabled.
+  bool _videoSuspended = false;
   bool _duckedByInterruption = false;
   bool _pausedByInterruption = false;
 
@@ -583,7 +590,7 @@ class MusicAudioHandler extends BaseAudioHandler with SeekHandler {
 
   void _broadcastVideoState() {
     final vp = _videoPlayer;
-    if (_videoSource == null || vp == null) return;
+    if (_videoSuspended || _videoSource == null || vp == null) return;
     final playingNow = vp.state.playing;
     final AudioProcessingState proc;
     if (vp.state.completed) {
@@ -621,28 +628,40 @@ class MusicAudioHandler extends BaseAudioHandler with SeekHandler {
   /// Publishes the video as the current [mediaItem] with a play/pause-only
   /// control set. The paused music queue (`_tracks` / `_index`) is **kept**, so
   /// leaving the video restores the music session exactly where it was paused.
-  /// Must be paired with [exitVideoMode].
-  Future<void> enterVideoMode(WebDavStreamSource source, {Media? media}) async {
+  /// Must be paired with [exitVideoMode]. When [autoplay] is true the media is
+  /// opened playing (a plain media_kit player does this; opening paused and
+  /// calling `play()` afterwards left libmpv's audio device in a worse state
+  /// after seeks).
+  /// Media item published for a video stream (used on entry and resume).
+  MediaItem _videoItemFor(WebDavStreamSource source) {
+    final isMusic = source.kind == StreamKind.music;
+    return MediaItem(
+      id: '${isMusic ? 'stream' : 'video'}|${source.accountId}|${source.remotePath}',
+      title: source.name,
+      album: isMusic
+          ? L10nHost.current.streamPlayback
+          : L10nHost.current.netVideo,
+      artist: L10nHost.current.mediaArtistWebdav,
+      extras: {
+        'kind': isMusic ? 'stream_music' : 'video',
+        'accountId': source.accountId,
+        'remotePath': source.remotePath,
+      },
+    );
+  }
+
+  Future<void> enterVideoMode(
+    WebDavStreamSource source, {
+    Media? media,
+    bool autoplay = false,
+  }) async {
     _gateEvents = true;
     try {
       _mode = AudioHandlerMode.video;
       _videoSource = source;
       await _ensureAudioSessionConfigured();
 
-      final isMusic = source.kind == StreamKind.music;
-      final item = MediaItem(
-        id: '${isMusic ? 'stream' : 'video'}|${source.accountId}|${source.remotePath}',
-        title: source.name,
-        album: isMusic
-            ? L10nHost.current.streamPlayback
-            : L10nHost.current.netVideo,
-        artist: L10nHost.current.mediaArtistWebdav,
-        extras: {
-          'kind': isMusic ? 'stream_music' : 'video',
-          'accountId': source.accountId,
-          'remotePath': source.remotePath,
-        },
-      );
+      final item = _videoItemFor(source);
       mediaItem.add(item);
       // A queue-less session keeps the notification but hides skip controls.
       queue.add(const []);
@@ -660,7 +679,7 @@ class MusicAudioHandler extends BaseAudioHandler with SeekHandler {
         ),
       );
       if (media != null) {
-        await videoPlayer.open(media, play: false);
+        await videoPlayer.open(media, play: autoplay);
         final dur = videoPlayer.state.duration;
         mediaItem.add(
           item.copyWith(duration: dur == Duration.zero ? null : dur),
@@ -677,22 +696,63 @@ class MusicAudioHandler extends BaseAudioHandler with SeekHandler {
   void retargetStream(WebDavStreamSource source) {
     if (_mode != AudioHandlerMode.video) return;
     _videoSource = source;
-    final isMusic = source.kind == StreamKind.music;
-    mediaItem.add(
-      MediaItem(
-        id: '${isMusic ? 'stream' : 'video'}|${source.accountId}|${source.remotePath}',
-        title: source.name,
-        album: isMusic
-            ? L10nHost.current.streamPlayback
-            : L10nHost.current.netVideo,
-        artist: L10nHost.current.mediaArtistWebdav,
-        extras: {
-          'kind': isMusic ? 'stream_music' : 'video',
-          'accountId': source.accountId,
-          'remotePath': source.remotePath,
-        },
+    mediaItem.add(_videoItemFor(source));
+  }
+
+  /// Release the system media session while the video screen is in the
+  /// background and background playback is disabled.
+  ///
+  /// The player (and its position) stay alive; only the MediaItem/PlaybackState
+  /// are retracted so Android tears down the media notification instead of
+  /// leaving paused video controls in the notification panel.
+  Future<void> suspendVideoSession() async {
+    if (_mode != AudioHandlerMode.video) return;
+    if (_videoSuspended) return;
+    final vp = _videoPlayer;
+    if (vp == null) return;
+    if (vp.state.playing) {
+      try {
+        await vp.pause();
+      } catch (_) {}
+    }
+    _videoSuspended = true;
+    mediaItem.add(null);
+    queue.add(const []);
+    playbackState.add(
+      playbackState.value.copyWith(
+        controls: const [],
+        systemActions: const {},
+        processingState: AudioProcessingState.idle,
+        playing: false,
+        updatePosition: vp.state.position,
       ),
     );
+    try {
+      await _audioSession?.setActive(false);
+    } catch (_) {}
+    _notifLog('suspendVideoSession');
+  }
+
+  /// Republish the video session after [suspendVideoSession].
+  Future<void> resumeVideoSession() async {
+    if (_mode != AudioHandlerMode.video || !_videoSuspended) return;
+    final source = _videoSource;
+    if (source == null) return;
+    _videoSuspended = false;
+    await _ensureAudioSessionConfigured();
+    try {
+      await _audioSession?.setActive(true);
+    } catch (_) {}
+    final vp = _videoPlayer;
+    final item = _videoItemFor(source);
+    mediaItem.add(
+      vp == null || vp.state.duration == Duration.zero
+          ? item
+          : item.copyWith(duration: vp.state.duration),
+    );
+    queue.add(const []);
+    _broadcastVideoState();
+    _notifLog('resumeVideoSession');
   }
 
   /// Local or content URI the existing notification path can load.

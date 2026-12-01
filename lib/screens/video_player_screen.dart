@@ -145,6 +145,13 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   /// 页内解析出的最终流（[sourceLoader] 路径）；直接传 source 时同值。
   WebDavStreamSource? _resolved;
 
+  /// True while the media session is intentionally released for the background.
+  bool _backgroundReleased = false;
+
+  /// True once [_handleExit] has stopped playback, so [dispose] can tell a
+  /// normal exit from a route torn down by e.g. closing a PiP window.
+  bool _exiting = false;
+
   /// Latest seek-target prewarm id: a newer seek cancels the older request's
   /// follow-up work instead of letting both compete for the same connection.
   int _seekPrewarmSeq = 0;
@@ -230,14 +237,11 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       // 把这段冷启动从首帧里拿掉。预算内完成即可，超时也继续播放。
       await prewarmStream(source);
       final restored = SettingsService.clampVideoRate(settings.videoLastRate);
-      final player = await service.prepare(
-        source,
-        bufferSizeMb: settings.videoBufferSizeMb,
-        initialRate: restored,
-      );
-      if (!mounted) return;
-      // Attach the video controller BEFORE opening the media so libmpv enables
-      // the video output path.
+      // Align with a plain media_kit player (Iris): the VideoController — and
+      // therefore the video output + hardware decoding configuration — must
+      // exist before libmpv opens the media, otherwise libmpv decides the
+      // output/decoder on its own and the controller attaches too late.
+      final player = service.playerForBuffer(settings.videoBufferSizeMb);
       _controller = VideoController(
         player,
         configuration: VideoControllerConfiguration(
@@ -245,13 +249,20 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
         ),
       );
       _player = player;
+      await service.prepare(
+        source,
+        bufferSizeMb: settings.videoBufferSizeMb,
+        initialRate: restored,
+        player: player,
+        autoplay: true,
+      );
+      if (!mounted) return;
       _bindStreams(player);
       if ((restored - 1.0).abs() > 0.001) {
         await player.setRate(restored);
         _rate.value = restored;
       }
-      // prepare() 已经让播放器以暂停方式加载了同一个 media（通知栏需要 duration），
-      // 这里只恢复播放，避免第二次 loadfile 再走一遍冷启动。
+      // prepare() opened the media already playing; play() is a no-op restart.
       await player.play();
       _armSubtitles(
         WebDavItem(
@@ -356,6 +367,12 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    // Safety net: a route torn down without [_handleExit] (closing a PiP
+    // window, the task being removed, ...) must not leave the media session
+    // and its notification behind.
+    if (!_exiting && _service?.player != null) {
+      unawaited(_service!.stop());
+    }
     _pipSub?.cancel();
     _completedSub?.cancel();
     _queue?.removeListener(_onQueueChanged);
@@ -413,9 +430,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
         source,
         bufferSizeMb: settings.videoBufferSizeMb,
         initialRate: rate,
+        autoplay: true,
       );
       _title.value = item.name;
-      // prepare() 已加载同一 media（暂停），这里恢复播放即可。
+      // prepare() opened the media already playing; play() is a no-op restart.
       await player.play();
       if ((rate - 1.0).abs() > 0.001) await player.setRate(rate);
       _armSubtitles(item);
@@ -506,18 +524,29 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final player = _player;
-    if (player == null) return;
+    final service = _service;
+    if (player == null || service == null) return;
+    final settings = context.read<SettingsService>();
+    final keepSession = settings.videoBackgroundPlayback || _pip.value;
     switch (state) {
       case AppLifecycleState.paused:
       case AppLifecycleState.hidden:
-        // Home key / recents: background playback keeps going (the media
-        // foreground service from the media notification is what allows it);
-        // otherwise pause so the user does not lose their place.
-        if (!context.read<SettingsService>().videoBackgroundPlayback &&
-            player.state.playing) {
-          unawaited(player.pause());
+        if (keepSession) {
+          // Home key / recents with background playback enabled (or PiP): the
+          // media foreground service keeps the notification by design.
+          return;
         }
+        // Background playback is disabled: pause and release the media session
+        // too — otherwise the paused video's notification/controls keep
+        // occupying the system media panel while the app is not visible. The
+        // player (and its position) stays alive; resuming republishes it.
+        if (player.state.playing) unawaited(player.pause());
+        _backgroundReleased = true;
+        unawaited(service.suspendSession());
       case AppLifecycleState.resumed:
+        if (!_backgroundReleased) return;
+        _backgroundReleased = false;
+        unawaited(service.resumeSession());
       case AppLifecycleState.inactive:
       case AppLifecycleState.detached:
         break;
@@ -534,6 +563,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       await service.endBoost();
       await service.stop();
     }
+    _exiting = true;
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -983,7 +1013,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
   }
 
   Future<void> _togglePlayPause() async {
-    await _player?.playOrPause();
+    final player = _player;
+    if (player != null) {
+    }
+    await player?.playOrPause();
   }
 
   // --- Overlay ----------------------------------------------------------
