@@ -26,33 +26,6 @@ void main() {
     expect(SettingsService.defaultVideoBufferMb, VideoBufferSettings.defaultMb);
   });
 
-  test('read-ahead seconds clamp to 1..60', () {
-    expect(VideoReadAheadSettings.clampSeconds(0), 1);
-    expect(VideoReadAheadSettings.clampSeconds(1), 1);
-    expect(VideoReadAheadSettings.clampSeconds(5), 5);
-    expect(VideoReadAheadSettings.clampSeconds(60), 60);
-    expect(VideoReadAheadSettings.clampSeconds(999), 60);
-    expect(SettingsService.defaultVideoReadAheadSeconds, 5);
-    expect(VideoReadAheadSettings.presets, [1, 5, 10, 30]);
-    expect(VideoBufferSettings.presets, [32, 64, 128, 256]);
-  });
-
-  test('read chunk size clamps to 32 KiB..10 MiB and maps to bytes', () {
-    expect(VideoLavfBufferSettings.clampKb(0), 32);
-    expect(VideoLavfBufferSettings.clampKb(32), 32);
-    expect(VideoLavfBufferSettings.clampKb(1024), 1024);
-    expect(VideoLavfBufferSettings.clampKb(10240), 10240);
-    expect(VideoLavfBufferSettings.clampKb(999999), 10240);
-    expect(VideoLavfBufferSettings.bytesFor(1024), 1024 * 1024);
-    expect(VideoLavfBufferSettings.defaultKb, 32);
-    expect(VideoLavfBufferSettings.presets, [32, 256, 1024, 4096, 10240]);
-    expect(SettingsService.defaultVideoLavfBufferKb, 32);
-    expect(
-      SettingsService.videoLavfBufferPresets,
-      VideoLavfBufferSettings.presets,
-    );
-  });
-
   test('direct-link video proxying is off by default', () {
     final settings = SettingsService();
     expect(settings.proxyDirectLinkVideoEnabled, isFalse);

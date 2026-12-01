@@ -162,12 +162,6 @@ class MusicAudioHandler extends BaseAudioHandler with SeekHandler {
   /// while it only came from the zero-arg getter / a test injection.
   int? _videoBufferSizeMb;
 
-  /// libmpv `demuxer-readahead-secs` the current video player was built with.
-  int? _videoReadAheadSeconds;
-
-  /// libmpv `demuxer-lavf-buffersize` (KiB) the player was built with.
-  int? _videoLavfBufferKb;
-
   /// True when the player was supplied to the constructor (tests): never
   /// recreate or dispose it.
   bool _videoPlayerInjected = false;
@@ -203,45 +197,26 @@ class MusicAudioHandler extends BaseAudioHandler with SeekHandler {
   /// `demuxer-max-bytes` / `demuxer-max-back-bytes` at construction time, so
   /// changing the setting means constructing a new Player. That only happens
   /// while starting a new video, never mid-playback.
-  Player videoPlayerForBuffer(
-    int bufferSizeMb, {
-    int readAheadSeconds = VideoReadAheadSettings.defaultSeconds,
-    int lavfBufferKb = VideoLavfBufferSettings.defaultKb,
-  }) {
+  Player videoPlayerForBuffer(int bufferSizeMb) {
     final mb = VideoBufferSettings.clamp(bufferSizeMb);
-    final readAhead = VideoReadAheadSettings.clampSeconds(readAheadSeconds);
-    final lavfBuffer = VideoLavfBufferSettings.clampKb(lavfBufferKb);
     final existing = _videoPlayer;
     if (existing != null &&
-        (_videoPlayerInjected ||
-            (_videoBufferSizeMb == mb &&
-                _videoReadAheadSeconds == readAhead &&
-                _videoLavfBufferKb == lavfBuffer))) {
+        (_videoPlayerInjected || _videoBufferSizeMb == mb)) {
       return existing;
     }
     if (existing != null) {
-      _notifLog(
-        'video player config changed (cache ${mb}MB, readahead '
-        '${readAhead}s, lavf buffer ${lavfBuffer}KiB); recreating',
-      );
+      _notifLog('video player config changed (cache ${mb}MB); recreating');
       _unbindVideoStreams();
       unawaited(existing.dispose());
     }
     final player = Player(
       configuration: PlayerConfiguration(
         bufferSize: VideoBufferSettings.bytesFor(mb),
-        readAheadSeconds: readAhead,
-        lavfBufferBytes: VideoLavfBufferSettings.bytesFor(lavfBuffer),
       ),
     );
-    _notifLog(
-      'video player created (cache ${mb}MB, readahead ${readAhead}s, '
-      'lavf buffer ${lavfBuffer}KiB)',
-    );
+    _notifLog('video player created (cache ${mb}MB)');
     _videoPlayer = player;
     _videoBufferSizeMb = mb;
-    _videoReadAheadSeconds = readAhead;
-    _videoLavfBufferKb = lavfBuffer;
     _bindVideoStreams(player);
     return player;
   }

@@ -110,20 +110,19 @@ and whenever an existing pinned version is touched — check the current upstrea
 
 ### Vendored packages (patch + upstream tracking)
 
-Two pub packages are vendored under `packages/` because they carry small patches we need. They
-still have a **live upstream** — when bumping, merge the upstream release first, then re-apply the
-vendor patch (do not delete the patch to simplify the upgrade):
+One pub package is vendored under `packages/` because it carries a small patch we need. It still
+has a **live upstream** — when bumping, merge the upstream release first, then re-apply the vendor
+patch (do not delete the patch to simplify the upgrade):
 
 - `packages/audio_service` — patched Android `AudioService.stop()` / `updateNotification()` so the
   foreground notification is released with the media session. Upstream:
   https://github.com/ryanheise/audio_service
-- `packages/media_kit` (upstream https://github.com/media-kit/media-kit, checked 2026-12-01 at
-  1.2.6) — `PlayerConfiguration.readAheadSeconds` maps to mpv `demuxer-readahead-secs`
-  (`demuxer-max-bytes` remains `bufferSize`). Re-apply the two-line patch noted in
-  `packages/media_kit/CHANGELOG.md` after upgrading.
 
-`media_kit` resolves through `dependency_overrides` in `pubspec.yaml`; the lockfile records the
-path source. When upstream gains the same feature, drop the override and the vendored copy.
+`media_kit` is upstream again (pub.dev, checked 2026-12-02 at 1.2.6). The former vendor patches
+(libmpv `demuxer-readahead-secs` / `demuxer-lavf-buffersize` knobs) were reverted: they did not
+affect the direct-link seek stalls. Only `PlayerConfiguration.bufferSize` (libmpv
+`demuxer-max-bytes`) stays configurable. A copy of the reverted vendor tree is kept in the
+gitignored `.tmp/backup/media_kit-vendor-2026-12-02/`.
 
 ## Branch and commit conventions
 

@@ -3394,25 +3394,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get videoReadAhead => '预读时长';
-
-  @override
-  String get videoReadAheadHint =>
-      'libmpv 在播放点之前保持缓冲的秒数（demuxer-readahead-secs）；实际可缓存的数据量还受上方「缓冲大小」上限约束。';
-
-  @override
-  String videoReadAheadValue(Object seconds) {
-    return '$seconds 秒';
-  }
-
-  @override
-  String get videoLavfBuffer => '读取块大小';
-
-  @override
-  String get videoLavfBufferHint =>
-      '每次向服务器请求的字节数（demuxer-lavf-buffersize）。libmpv 默认仅 32 KB，在高延迟网盘上会被往返时间拖慢；调大可减少请求次数，代价是每次多取一些数据。修改后下次打开视频生效。';
-
-  @override
   String videoSubtitleSizeCurrent(Object max, Object min, Object size) {
     return '当前 $size sp（范围 $min–$max sp）';
   }
@@ -8727,25 +8708,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String videoDefaultRateCurrent(Object max, Object min, Object rate) {
     return '目前 $rate×（範圍 $min×–$max×）';
   }
-
-  @override
-  String get videoReadAhead => '預讀時長';
-
-  @override
-  String get videoReadAheadHint =>
-      'libmpv 在播放點之前保持緩衝的秒數（demuxer-readahead-secs）；實際可快取的資料量仍受上方「緩衝大小」上限約束。';
-
-  @override
-  String videoReadAheadValue(Object seconds) {
-    return '$seconds 秒';
-  }
-
-  @override
-  String get videoLavfBuffer => '讀取區塊大小';
-
-  @override
-  String get videoLavfBufferHint =>
-      '每次向伺服器請求的位元組數（demuxer-lavf-buffersize）。libmpv 預設僅 32 KB，在高延遲網盤上會被往返時間拖慢；調大可減少請求次數，代價是每次多取一些資料。修改後下次開啟影片生效。';
 
   @override
   String videoSubtitleSizeCurrent(Object max, Object min, Object size) {

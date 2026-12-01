@@ -65,55 +65,6 @@ abstract final class SeekPrewarmPolicy {
   }
 }
 
-/// Seconds of video libmpv keeps buffered ahead of playback.
-///
-/// media_kit's vendored [PlayerConfiguration.readAheadSeconds] maps this to
-/// mpv's demuxer-readahead-secs; [VideoBufferSettings] caps the bytes, so
-/// both are applied when the Player is constructed.
-abstract final class VideoReadAheadSettings {
-  static const int minSeconds = 1;
-  static const int maxSeconds = 60;
-  static const int defaultSeconds = 5;
-
-  /// Preset chips next to the slider.
-  static const List<int> presets = [1, 5, 10, 30];
-
-  static int clampSeconds(int seconds) {
-    if (seconds < minSeconds) return minSeconds;
-    if (seconds > maxSeconds) return maxSeconds;
-    return seconds;
-  }
-}
-
-/// Size of libavformat's stream read buffer (`--demuxer-lavf-buffersize`).
-///
-/// This is how many bytes each HTTP range request asks for. libmpv's default
-/// is 32 KiB, which is dominated by round-trip latency on a remote mount;
-/// raising it amortises the RTT at the cost of extra prefetch traffic.
-///
-/// media_kit's vendored [PlayerConfiguration.lavfBufferBytes] maps this to
-/// mpv, so the value is applied when the Player is constructed.
-abstract final class VideoLavfBufferSettings {
-  /// libmpv's own default, in KiB (`--demuxer-lavf-buffersize=32768`).
-  static const int minKb = 32;
-
-  /// Upper bound offered by the UI (10 MiB).
-  static const int maxKb = 10 * 1024;
-  static const int defaultKb = 32;
-
-  /// Preset chips next to the slider.
-  static const List<int> presets = [32, 256, 1024, 4096, 10240];
-
-  /// Bytes handed to `PlayerConfiguration.lavfBufferBytes`.
-  static int bytesFor(int kb) => clampKb(kb) * 1024;
-
-  static int clampKb(int kb) {
-    if (kb < minKb) return minKb;
-    if (kb > maxKb) return maxKb;
-    return kb;
-  }
-}
-
 /// Actions bindable to a video-player gesture (left/right double-tap or
 /// long-press). Values are persisted by their [storageKey].
 enum VideoGestureAction {

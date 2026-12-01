@@ -4,7 +4,6 @@ import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 
-import '../models/video_settings.dart';
 import '../models/webdav_stream.dart';
 import 'music_audio_handler.dart';
 
@@ -70,15 +69,8 @@ class VideoPlaybackService extends ChangeNotifier {
   /// **before** [prepare] opens the media. Callers that only want to create
   /// libmpv early (in parallel with resolving the stream source) use
   /// [warmup] instead.
-  Player playerForBuffer(
-    int bufferSizeMb, {
-    int readAheadSeconds = VideoReadAheadSettings.defaultSeconds,
-    int lavfBufferKb = VideoLavfBufferSettings.defaultKb,
-  }) => _handler.videoPlayerForBuffer(
-    bufferSizeMb,
-    readAheadSeconds: readAheadSeconds,
-    lavfBufferKb: lavfBufferKb,
-  );
+  Player playerForBuffer(int bufferSizeMb) =>
+      _handler.videoPlayerForBuffer(bufferSizeMb);
 
   /// Create the shared libmpv instance early, with the configured cache size.
   ///
@@ -86,16 +78,8 @@ class VideoPlaybackService extends ChangeNotifier {
   /// step of opening the player. It does not depend on the URL, so callers warm
   /// it in parallel with resolving the stream source. [bufferSizeMb] is a
   /// constructor argument of media_kit's Player, so it has to be known here.
-  void warmup({
-    required int bufferSizeMb,
-    int readAheadSeconds = VideoReadAheadSettings.defaultSeconds,
-    int lavfBufferKb = VideoLavfBufferSettings.defaultKb,
-  }) {
-    playerForBuffer(
-      bufferSizeMb,
-      readAheadSeconds: readAheadSeconds,
-      lavfBufferKb: lavfBufferKb,
-    );
+  void warmup({required int bufferSizeMb}) {
+    playerForBuffer(bufferSizeMb);
   }
 
   /// Take over the media session for [source] and return the video player.
@@ -109,17 +93,11 @@ class VideoPlaybackService extends ChangeNotifier {
   Future<Player> prepare(
     WebDavStreamSource source, {
     required int bufferSizeMb,
-    int readAheadSeconds = VideoReadAheadSettings.defaultSeconds,
-    int lavfBufferKb = VideoLavfBufferSettings.defaultKb,
     double? initialRate,
     Player? player,
     bool autoplay = false,
   }) async {
-    player ??= _handler.videoPlayerForBuffer(
-      bufferSizeMb,
-      readAheadSeconds: readAheadSeconds,
-      lavfBufferKb: lavfBufferKb,
-    );
+    player ??= _handler.videoPlayerForBuffer(bufferSizeMb);
     await _errorSub?.cancel();
     await _completedSub?.cancel();
     _errorSub = player.stream.error.listen((e) {

@@ -180,8 +180,6 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     // 缓存大小是 PlayerConfiguration 的构造参数，所以这里一次带够。
     service.warmup(
       bufferSizeMb: settings.videoBufferSizeMb,
-      readAheadSeconds: settings.videoReadAheadSeconds,
-      lavfBufferKb: settings.videoLavfBufferKb,
     );
     final musicPaused = music.pauseForVideo();
     try {
@@ -247,8 +245,6 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       // output/decoder on its own and the controller attaches too late.
       final player = service.playerForBuffer(
         settings.videoBufferSizeMb,
-        readAheadSeconds: settings.videoReadAheadSeconds,
-        lavfBufferKb: settings.videoLavfBufferKb,
       );
       _controller = VideoController(
         player,
@@ -260,8 +256,6 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       await service.prepare(
         source,
         bufferSizeMb: settings.videoBufferSizeMb,
-        readAheadSeconds: settings.videoReadAheadSeconds,
-        lavfBufferKb: settings.videoLavfBufferKb,
         initialRate: restored,
         player: player,
         autoplay: true,
@@ -439,8 +433,6 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       await service.prepare(
         source,
         bufferSizeMb: settings.videoBufferSizeMb,
-        readAheadSeconds: settings.videoReadAheadSeconds,
-        lavfBufferKb: settings.videoLavfBufferKb,
         initialRate: rate,
         autoplay: true,
       );

@@ -3533,25 +3533,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get videoReadAhead => 'Read-ahead';
-
-  @override
-  String get videoReadAheadHint =>
-      'Seconds of video libmpv keeps buffered ahead of playback (demuxer-readahead-secs). The byte ceiling above still caps how much can be held.';
-
-  @override
-  String videoReadAheadValue(Object seconds) {
-    return '${seconds}s';
-  }
-
-  @override
-  String get videoLavfBuffer => 'Read chunk size';
-
-  @override
-  String get videoLavfBufferHint =>
-      'Bytes requested per network read (demuxer-lavf-buffersize). libmpv defaults to 32 KB, which round-trip latency dominates on a remote mount; larger chunks mean fewer requests but more prefetched data. Applies the next time a video opens.';
-
-  @override
   String videoSubtitleSizeCurrent(Object max, Object min, Object size) {
     return 'Current $size sp (range $min–$max sp)';
   }
