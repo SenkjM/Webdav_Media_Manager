@@ -61,26 +61,28 @@ class VideoPlaybackService extends ChangeNotifier {
   String? get title => _source?.name;
   String? get lastError => _lastError;
 
-  /// Start the shared media_kit instance before the remote source resolves.
+  /// Create the shared libmpv instance early, with the configured cache size.
   ///
   /// Creating libmpv + its audio/video device graph is the most expensive local
   /// step of opening the player. It does not depend on the URL, so callers warm
-  /// it in parallel with resolving the stream source.
-  void warmup() {
-    _handler.videoPlayer;
+  /// it in parallel with resolving the stream source. [bufferSizeMb] is a
+  /// constructor argument of media_kit's Player, so it has to be known here.
+  void warmup({required int bufferSizeMb}) {
+    _handler.videoPlayerForBuffer(bufferSizeMb);
   }
 
   /// Take over the media session for [source] and return the video player.
   ///
-  /// [bufferSizeMb] becomes `PlayerConfiguration.bufferSize` (libmpv demuxer
-  /// cache). Hardware decoding is applied by the screen's `VideoController`,
-  /// not here.
+  /// [bufferSizeMb] becomes `PlayerConfiguration.bufferSize` (libmpv
+  /// `demuxer-max-bytes` / `demuxer-max-back-bytes`, ~2× in total). Changing it
+  /// only recreates the shared player before a new video starts. Hardware
+  /// decoding is applied by the screen's `VideoController`, not here.
   Future<Player> prepare(
     WebDavStreamSource source, {
     required int bufferSizeMb,
     double? initialRate,
   }) async {
-    final player = _handler.videoPlayer;
+    final player = _handler.videoPlayerForBuffer(bufferSizeMb);
     await _errorSub?.cancel();
     await _completedSub?.cancel();
     _errorSub = player.stream.error.listen((e) {

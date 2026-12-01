@@ -165,7 +165,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     _service = service;
     _buildQueue();
     // libmpv 实例与远端源解析互不依赖：并行启动播放器，别让它留在关键路径上。
-    service.warmup();
+    // 缓存大小是 PlayerConfiguration 的构造参数，所以这里一次带够。
+    service.warmup(bufferSizeMb: settings.videoBufferSizeMb);
     final musicPaused = music.pauseForVideo();
     try {
       var source = widget.source;

@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 
 import '../models/playable_media.dart';
+import '../models/video_settings.dart';
 import '../models/webdav_item.dart';
 import '../models/webdav_stream.dart';
 import '../utils/l10n_host.dart';
@@ -133,8 +134,12 @@ class MusicAudioHandler extends BaseAudioHandler with SeekHandler {
     _errorSub = _player.stream.error.listen((e) {
       _notifLog('media_kit error: $e');
     });
-    // A pre-built video player (tests) still needs its stream plumbing.
-    if (_videoPlayer != null) _bindVideoStreams(_videoPlayer!);
+    // A pre-built video player (tests) still needs its stream plumbing, and
+    // must never be recreated by the buffer-size path.
+    if (_videoPlayer != null) {
+      _videoPlayerInjected = true;
+      _bindVideoStreams(_videoPlayer!);
+    }
     // audio_service swallows setState/setMediaItem/setQueue platform-channel
     // failures (e.g. NO_SERVICE when the native AudioService binder is null)
     // into this stream instead of throwing — without listening, a broken
@@ -152,6 +157,14 @@ class MusicAudioHandler extends BaseAudioHandler with SeekHandler {
   /// Created lazily on the first video stream so audio-only usage (and tests)
   /// never pay for a second libmpv instance.
   Player? _videoPlayer;
+
+  /// Cache size (MB) the current [_videoPlayer] was constructed with, or null
+  /// while it only came from the zero-arg getter / a test injection.
+  int? _videoBufferSizeMb;
+
+  /// True when the player was supplied to the constructor (tests): never
+  /// recreate or dispose it.
+  bool _videoPlayerInjected = false;
 
   StreamSubscription<bool>? _playingSub;
   StreamSubscription<bool>? _bufferingSub;
@@ -171,12 +184,54 @@ class MusicAudioHandler extends BaseAudioHandler with SeekHandler {
   /// The video player, creating it on first use.
   ///
   /// Owned by this handler (and therefore by `audio_service` on mobile) — the
-  /// video screen only ever borrows it for a `VideoController`.
-  Player get videoPlayer => _videoPlayer ??= _createVideoPlayer();
-  Player _createVideoPlayer() {
-    final p = Player();
-    _bindVideoStreams(p);
-    return p;
+  /// video screen only ever borrows it for a `VideoController`. Callers that
+  /// know the configured cache size should use [videoPlayerForBuffer]; this
+  /// getter only covers the "first ever use" case.
+  Player get videoPlayer =>
+      _videoPlayer ?? videoPlayerForBuffer(VideoBufferSettings.defaultMb);
+
+  /// The video player, (re)created when [bufferSizeMb] differs from the cache
+  /// size the current instance was built with.
+  ///
+  /// media_kit applies `PlayerConfiguration.bufferSize` as libmpv's
+  /// `demuxer-max-bytes` / `demuxer-max-back-bytes` at construction time, so
+  /// changing the setting means constructing a new Player. That only happens
+  /// while starting a new video, never mid-playback.
+  Player videoPlayerForBuffer(int bufferSizeMb) {
+    final mb = VideoBufferSettings.clamp(bufferSizeMb);
+    final existing = _videoPlayer;
+    if (existing != null &&
+        (_videoPlayerInjected || _videoBufferSizeMb == mb)) {
+      return existing;
+    }
+    if (existing != null) {
+      _notifLog('video player cache size changed to ${mb}MB; recreating');
+      _unbindVideoStreams();
+      unawaited(existing.dispose());
+    }
+    final player = Player(
+      configuration: PlayerConfiguration(bufferSize: VideoBufferSettings.bytesFor(mb)),
+    );
+    _notifLog('video player created (cache ${mb}MB)');
+    _videoPlayer = player;
+    _videoBufferSizeMb = mb;
+    _bindVideoStreams(player);
+    return player;
+  }
+
+  void _unbindVideoStreams() {
+    unawaited(_videoPlayingSub?.cancel());
+    unawaited(_videoBufferingSub?.cancel());
+    unawaited(_videoPositionSub?.cancel());
+    unawaited(_videoDurationSub?.cancel());
+    unawaited(_videoRateSub?.cancel());
+    unawaited(_videoErrorSub?.cancel());
+    _videoPlayingSub = null;
+    _videoBufferingSub = null;
+    _videoPositionSub = null;
+    _videoDurationSub = null;
+    _videoRateSub = null;
+    _videoErrorSub = null;
   }
 
   void _bindVideoStreams(Player p) {

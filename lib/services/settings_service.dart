@@ -181,9 +181,9 @@ class SettingsService extends ChangeNotifier {
 
 
   /// Video streaming buffer clamp [8 MB, 512 MB]; default 64 MB.
-  static const int minVideoBufferMb = 8;
-  static const int maxVideoBufferMb = 512;
-  static const int defaultVideoBufferMb = 64;
+  static const int minVideoBufferMb = VideoBufferSettings.minMb;
+  static const int maxVideoBufferMb = VideoBufferSettings.maxMb;
+  static const int defaultVideoBufferMb = VideoBufferSettings.defaultMb;
 
   static const int defaultDownloadPartMaxAgeHours = 72;
   static const int defaultDownloadPartMaxMb = 2048;
@@ -1865,11 +1865,7 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
-  static int _clampBufferMb(int mb) {
-    if (mb < minVideoBufferMb) return minVideoBufferMb;
-    if (mb > maxVideoBufferMb) return maxVideoBufferMb;
-    return mb;
-  }
+  static int _clampBufferMb(int mb) => VideoBufferSettings.clamp(mb);
 
   /// Persist the long-press speed boost rate (used while long-pressing video).
   Future<void> setVideoLongPressRate(double rate) async {

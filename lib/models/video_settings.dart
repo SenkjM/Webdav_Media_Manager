@@ -1,5 +1,26 @@
 import '../l10n/generated/app_localizations.dart';
 
+/// Video streaming cache size, in megabytes.
+///
+/// media_kit turns this into libmpv's `demuxer-max-bytes` /
+/// `demuxer-max-back-bytes`, and it can only be applied when the [Player] is
+/// constructed — so the value is the *Player*'s buffer size, not a per-media
+/// property.
+abstract final class VideoBufferSettings {
+  static const int minMb = 8;
+  static const int maxMb = 512;
+  static const int defaultMb = 64;
+
+  /// Bytes handed to `PlayerConfiguration.bufferSize`.
+  static int bytesFor(int mb) => clamp(mb) * 1024 * 1024;
+
+  static int clamp(int mb) {
+    if (mb < minMb) return minMb;
+    if (mb > maxMb) return maxMb;
+    return mb;
+  }
+}
+
 /// Actions bindable to a video-player gesture (left/right double-tap or
 /// long-press). Values are persisted by their [storageKey].
 enum VideoGestureAction {
