@@ -20,9 +20,9 @@ import 'rust_core_service.dart';
 /// the gap by accepting both naming conventions; `source_name` wins over
 /// `account_id` when both are present.
 ///
-/// Fields that do not exist in the Rust schema (cover_path, bitrate,
-/// sample_rate, cue_*, cache_group_id, remote_missing) are filled with safe
-/// defaults so the resulting LibraryTrack works correctly in the Dart UI.
+/// Library list JSON is a projection: physical tracks plus CUE slices.
+/// Slice rows include cue_*, clip_*, bitrate, and source_name; those must
+/// be mapped so the music library can treat them as virtual tracks.
 class RustLibraryService {
   /// Next library revision from the persisted Rust watermark.
   ///
@@ -680,12 +680,16 @@ class RustLibraryService {
     }
   }
 
-  /// Convert a Rust LibraryTrack JSON map → Dart LibraryTrack.
+  /// Convert a Rust library-list JSON map → Dart LibraryTrack.
   ///
-  /// The Rust schema uses `account_id` for what Dart calls `source_name`.
-  /// `remote_path` and `title` are shared.  Missing Dart-only fields (CUE
-  /// columns, bitrate, …) are filled with 0 / defaults; `cover_state` **is**
-  /// in the Rust row and must be carried over, or every row looks unprobed.
+  /// The Rust schema uses `account_id` for what Dart calls `source_name`
+  /// (`source_name` wins when both are present). CUE projection rows also
+  /// carry clip and cue identity fields, which must be mapped so
+  /// [LibraryTrack.isCueVirtual] is true in the music library.
+  @visibleForTesting
+  static LibraryTrack? rustJsonToTrackForTest(Map<String, dynamic> map) =>
+      _rustJsonToTrack(map);
+
   static LibraryTrack? _rustJsonToTrack(Map<String, dynamic> map) {
     try {
       // `source_name` takes precedence over `account_id` in case a row was
@@ -697,11 +701,13 @@ class RustLibraryService {
       final remotePath = (map['remote_path'] as String?) ?? '';
       if (sourceName.isEmpty || remotePath.isEmpty) return null;
 
-      final id = (map['id'] as String?);
-      final fileName =
-          remotePath.contains('/')
+      final id = (map['id'] as String?) ?? (map['music_id'] as String?);
+      final mappedFileName = map['file_name'] as String?;
+      final fileName = (mappedFileName != null && mappedFileName.isNotEmpty)
+          ? mappedFileName
+          : (remotePath.contains('/')
               ? remotePath.split('/').last
-              : remotePath;
+              : remotePath);
 
       return LibraryTrack(
         musicId: (id != null && id.isNotEmpty) ? id : null,
@@ -714,22 +720,23 @@ class RustLibraryService {
         album: map['album'] as String?,
         durationMs: _asInt(map['duration_ms']),
         trackNumber: _asInt(map['track_number']),
+        trackTotal: _asInt(map['track_total']),
         discNumber: _asInt(map['disc_number']),
+        discTotal: _asInt(map['disc_total']),
         year: _asInt(map['year']),
         genre: map['genre'] as String?,
-        // Fields with no Rust equivalent — safe defaults:
-        bitrate: null,
-        sampleRate: null,
+        bitrate: _asInt(map['bitrate']),
+        sampleRate: _asInt(map['sample_rate']),
         coverState: _asInt(map['cover_state']) ?? 0,
-        cueId: null,
-        cueRemotePath: null,
-        cueTrackIndex: null,
-        audioMusicId: null,
-        audioRemotePath: null,
-        clipStartMs: null,
-        clipEndMs: null,
-        cacheGroupId: null,
-        remoteMissing: false,
+        cueId: map['cue_id'] as String?,
+        cueRemotePath: map['cue_remote_path'] as String?,
+        cueTrackIndex: _asInt(map['cue_track_index']),
+        audioMusicId: map['audio_music_id'] as String?,
+        audioRemotePath: map['audio_remote_path'] as String?,
+        clipStartMs: _asInt(map['clip_start_ms']),
+        clipEndMs: _asInt(map['clip_end_ms']),
+        cacheGroupId: map['cache_group_id'] as String?,
+        remoteMissing: _asInt(map['remote_missing']) == 1,
       );
     } catch (e) {
       debugPrint('[RustLibraryService] _rustJsonToTrack error: $e');

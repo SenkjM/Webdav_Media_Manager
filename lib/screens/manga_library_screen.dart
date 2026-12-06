@@ -140,13 +140,16 @@ class _MangaLibraryScreenState extends State<MangaLibraryScreen> {
           ),
         ),
       ),
-      body: mangaLib.count == 0 && _query.trim().isEmpty
-          ? _MangaEmpty()
-          : switch (_segment) {
-              0 => _SeriesList(query: _query, viewMode: viewMode),
-              2 => _AuthorList(query: _query, viewMode: viewMode),
-              _ => _MangaList(query: _query, viewMode: viewMode),
-            },
+      body: RefreshIndicator(
+        onRefresh: () => context.read<MangaLibraryService>().reload(),
+        child: mangaLib.count == 0 && _query.trim().isEmpty
+            ? _MangaEmpty()
+            : switch (_segment) {
+                0 => _SeriesList(query: _query, viewMode: viewMode),
+                2 => _AuthorList(query: _query, viewMode: viewMode),
+                _ => _MangaList(query: _query, viewMode: viewMode),
+              },
+      ),
       floatingActionButton: _segment == 1
           ? FloatingActionButton(
               heroTag: 'manga_local_cbz_fab',
@@ -277,17 +280,25 @@ class _MangaLibraryScreenState extends State<MangaLibraryScreen> {
 class _MangaEmpty extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Text(
-          AppLocalizations.of(context)!.mangaLibraryEmptyGuide,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      children: [
+        SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.6,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                AppLocalizations.of(context)!.mangaLibraryEmptyGuide,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
 }

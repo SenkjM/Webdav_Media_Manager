@@ -157,6 +157,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
         ),
         body: RefreshIndicator(
           onRefresh: _refreshLibrary,
+          notificationPredicate: (notification) {
+            // Allow RefreshIndicator to work with nested scrollables (TabBarView).
+            return notification.depth <= 1;
+          },
           child: TabBarView(
             children: [
               library.count == 0

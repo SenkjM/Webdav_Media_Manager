@@ -1123,6 +1123,9 @@ class AudioPlayerService extends ChangeNotifier {
     if (track.coverPath == thumbPath) return;
     track.coverPath = thumbPath;
     _queueRevision++;
+    if (identical(track, current) || track == current) {
+      _handler.setArtUri(Uri.file(thumbPath));
+    }
   }
 
   String _metaKey(TrackInfo track) => '${track.sourceName}\u0000${track.remotePath}';
