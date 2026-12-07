@@ -1682,10 +1682,10 @@ class SettingsService extends ChangeNotifier {
   ) async {
     final deduped = <String, MusicLibraryBackfillRoot>{};
     for (final r in roots) {
-      if (r.accountId.isEmpty) continue;
+      if (r.sourceName.isEmpty) continue;
       // Re-parse so path normalization matches [MusicLibraryBackfillRoot.fromJson].
       final normalized = MusicLibraryBackfillRoot.fromJson(r.toJson());
-      if (normalized.accountId.isEmpty) continue;
+      if (normalized.sourceName.isEmpty) continue;
       deduped[normalized.identityKey] = normalized;
     }
     _musicLibraryBackfillRoots = deduped.values.toList(growable: false);
@@ -1711,6 +1711,13 @@ class SettingsService extends ChangeNotifier {
     ]);
   }
 
+  /// Re-read the backfill roots after Core rewrote them (source rename /
+  /// migration rebinds their `sourceName`).
+  void reloadMusicLibraryBackfillRoots() {
+    _musicLibraryBackfillRoots = _readMusicLibraryBackfillRoots();
+    notifyListeners();
+  }
+
   List<MusicLibraryBackfillRoot> _readMusicLibraryBackfillRoots() {
     final raw = _readKvString(_kMusicLibraryBackfillRoots);
     if (raw == null || raw.isEmpty) return const [];
@@ -1724,7 +1731,7 @@ class SettingsService extends ChangeNotifier {
         final root = MusicLibraryBackfillRoot.fromJson(
           Map<String, dynamic>.from(item),
         );
-        if (root.accountId.isEmpty) continue;
+        if (root.sourceName.isEmpty) continue;
         if (!seen.add(root.identityKey)) continue;
         out.add(root);
       }

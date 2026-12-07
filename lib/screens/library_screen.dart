@@ -533,6 +533,10 @@ class _SelectableGroupGridState extends State<_SelectableGroupGrid> {
               await downloadUncachedLibraryTracks(context, _selectedTracks);
               if (mounted) _exitSelect();
             },
+            onRestoreCovers: () async {
+              await restoreLibraryTrackCovers(context, _selectedTracks);
+              if (mounted) _exitSelect();
+            },
             onDestroy: () async {
               await destroyLibraryTracks(context, _selectedTracks);
               if (mounted) _exitSelect();
@@ -696,6 +700,7 @@ class _SelectionBar extends StatelessWidget {
     required this.onDelete,
     required this.onUpdateTags,
     required this.onDownload,
+    required this.onRestoreCovers,
     required this.onDestroy,
     required this.allSelected,
     required this.onSelectAll,
@@ -708,6 +713,7 @@ class _SelectionBar extends StatelessWidget {
   final VoidCallback onDelete;
   final VoidCallback onUpdateTags;
   final VoidCallback onDownload;
+  final VoidCallback onRestoreCovers;
   final VoidCallback onDestroy;
 
   /// 选中数已经等于可选总数（**计数对比**，不看按钮按过没有）：
@@ -774,6 +780,9 @@ class _SelectionBar extends StatelessWidget {
               case 'download':
                 onDownload();
                 break;
+              case 'covers':
+                onRestoreCovers();
+                break;
               case 'destroy':
                 onDestroy();
                 break;
@@ -794,6 +803,13 @@ class _SelectionBar extends StatelessWidget {
                 title: Text(
                   AppLocalizations.of(context)!.downloadUncachedTracks,
                 ),
+              ),
+            ),
+            PopupMenuItem(
+              value: 'covers',
+              child: ListTile(
+                leading: Icon(Icons.image_outlined),
+                title: Text(AppLocalizations.of(context)!.restoreCovers),
               ),
             ),
             PopupMenuItem(
@@ -1083,6 +1099,10 @@ class _SelectableTrackListState extends State<_SelectableTrackList> {
             },
             onDownload: () async {
               await downloadUncachedLibraryTracks(context, _selectedTracks);
+              if (mounted) _exitSelect();
+            },
+            onRestoreCovers: () async {
+              await restoreLibraryTrackCovers(context, _selectedTracks);
               if (mounted) _exitSelect();
             },
             onDestroy: () async {

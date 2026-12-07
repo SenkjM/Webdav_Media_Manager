@@ -186,7 +186,7 @@ class BackupService extends ChangeNotifier {
           }
         }
         accounts.add({
-          ...a.toMap(),
+          ...a.toMap()..remove('id'),
           'password': '',
           'passwordEncrypted': false,
           'driverConfig': cfg,
@@ -195,7 +195,7 @@ class BackupService extends ChangeNotifier {
       }
       final pass = await _accounts.passwordFor(a.id) ?? '';
       accounts.add({
-        ...a.toMap(),
+        ...a.toMap()..remove('id'),
         // URL + username stay readable; only the password may be encrypted.
         'password': await _encodePassword(pass, passphrase),
         'passwordEncrypted': passphrase.isNotEmpty && pass.isNotEmpty,
@@ -206,7 +206,8 @@ class BackupService extends ChangeNotifier {
       'format': 'webdav_media_manager_sync',
       'formatVersion': formatVersion,
       'createdAt': DateTime.now().toUtc().toIso8601String(),
-      'activeAccountId': _accounts.activeAccountId,
+      // Accounts bind by name; device-local ids are never exported.
+      'activeAccountName': _accounts.activeAccount?.name,
       'passwordEncryption': passphrase.isEmpty ? 'none' : 'aes-256-gcm',
       // 1. WebDAV credentials
       'credentials': {'accounts': accounts},
@@ -491,7 +492,8 @@ class BackupService extends ChangeNotifier {
         );
       }
     } else if (credentials is Map) {
-      final accountsJson = Map<String, dynamic>.from(credentials);
+      final accountsJson = Map<String, dynamic>.from(credentials)
+        ..['activeAccountName'] = payload['activeAccountName'];
       final list = accountsJson['accounts'] as List<dynamic>? ?? const [];
       if (list.isNotEmpty) {
         missing.addAll(

@@ -4,6 +4,7 @@ import '../models/queue_models.dart';
 import '../utils/directory_walk.dart';
 import '../utils/remote_path.dart';
 import '../utils/scan_candidates.dart';
+import '../utils/track_identity.dart';
 import 'accounts_service.dart';
 import 'library_service.dart';
 import 'settings_service.dart';
@@ -18,16 +19,17 @@ bool shouldPlayTriggerBackfill(SettingsService settings) {
   return settings.musicLibraryAutoBackfill;
 }
 
-/// Whether [remotePath] is under a bound root for [accountId].
+/// Whether [remotePath] is under a bound root for source [sourceName].
 ///
-/// Root `/` matches the whole account. Empty roots → no match when bind is on.
+/// Root `/` matches the whole source. Empty roots → no match when bind is on.
 bool remotePathMatchesBoundRoot({
-  required String accountId,
+  required String sourceName,
   required String remotePath,
   required List<MusicLibraryBackfillRoot> roots,
 }) {
+  final wanted = normalizeSourceName(sourceName);
   for (final root in roots) {
-    if (root.accountId != accountId) continue;
+    if (normalizeSourceName(root.sourceName) != wanted) continue;
     if (_pathUnderRoot(remotePath, root.path)) return true;
   }
   return false;
@@ -52,13 +54,13 @@ String _normPath(String path) {
 /// Gate for play-start shallow scrape (mode + on-play + optional bind filter).
 bool shouldBackfillForPlayingTrack({
   required SettingsService settings,
-  required String accountId,
+  required String sourceName,
   required String remotePath,
 }) {
   if (!shouldPlayTriggerBackfill(settings)) return false;
   if (!settings.musicLibraryBackfillBindRoots) return true;
   return remotePathMatchesBoundRoot(
-    accountId: accountId,
+    sourceName: sourceName,
     remotePath: remotePath,
     roots: settings.musicLibraryBackfillRoots,
   );
@@ -99,7 +101,7 @@ Future<QueueTask?> enqueuePlayTriggeredShallowScrape({
 }) async {
   if (!shouldBackfillForPlayingTrack(
     settings: settings,
-    accountId: accountId,
+    sourceName: sourceName,
     remotePath: remotePath,
   )) {
     return null;
@@ -166,9 +168,7 @@ String backfillRootLabel({
   required AccountsService accounts,
   required String Function(String name) localizeAccountName,
 }) {
-  final account = accounts.accountById(root.accountId);
-  final name = account == null
-      ? root.accountId
-      : localizeAccountName(account.name);
+  final account = accounts.accountForSource(root.sourceName);
+  final name = localizeAccountName(account?.name ?? root.sourceName);
   return '$name · ${root.path}';
 }

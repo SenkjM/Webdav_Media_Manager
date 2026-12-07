@@ -830,21 +830,100 @@ class AppState extends ChangeNotifier {
       var processed = 0;
       for (final m in list) {
         if (isCancelled?.call() ?? false) break;
-        for (final f in [
-          cache.mangaFileForRemote(m.remotePath, sourceName: m.sourceName),
-          cache.mangaCoverFile(m.id),
-        ]) {
-          try {
-            if (await f.exists()) await f.delete();
-          } catch (_) {}
-        }
-        await mangaLibrary.deleteManga(m.id);
+        await _destroyManga(m.id, m.sourceName, m.remotePath);
         processed++;
         onProgress?.call(processed, list.length);
       }
       await mangaLibrary.reload();
       await settings.setSyncInterval(SyncInterval.off);
       return processed;
+    });
+  }
+
+  /// Cached archive, cover, then the row (which leaves a tombstone).
+  Future<void> _destroyManga(String id, String sourceName, String remotePath) async {
+    for (final f in [
+      cache.mangaFileForRemote(remotePath, sourceName: sourceName),
+      cache.mangaCoverFile(id),
+    ]) {
+      try {
+        if (await f.exists()) await f.delete();
+      } catch (_) {}
+    }
+    await mangaLibrary.deleteManga(id);
+  }
+
+  /// 「删除相关条目」 for a renamed or deleted file source: destroy every music
+  /// and manga entry bound to [sourceName], through the same per-item path as
+  /// 销毁 (cached audio, covers, then the row + tombstone). Returns the number
+  /// of entries removed.
+  Future<int> destroySourceEntries(String sourceName) {
+    final wanted = normalizeSourceName(sourceName);
+    return _quietLibraryWrites(() async {
+      final tracks = [
+        for (final t in library.tracks)
+          if (normalizeSourceName(t.sourceName) == wanted) t,
+      ];
+      var removed = await destroyLibraryTracks(destroyTargets(tracks));
+      for (final m in List.of(mangaLibrary.mangas)) {
+        if (normalizeSourceName(m.sourceName) != wanted) continue;
+        await _destroyManga(m.id, m.sourceName, m.remotePath);
+        removed++;
+      }
+      await mangaLibrary.reload();
+      return removed;
+    });
+  }
+
+  /// 「迁移音乐库和漫画库相关条目」: move every entry bound to source name [from]
+  /// onto [to] — a rename, or a deleted source's entries kept on another
+  /// existing source. Core rebinds and rehashes all rows in one transaction;
+  /// the cover thumbs and cache files whose names hash the source follow, then
+  /// every in-memory view reloads. Returns the number of entries moved.
+  Future<int> migrateSourceEntries({
+    required String from,
+    required String to,
+  }) {
+    return _quietLibraryWrites(() async {
+      final raw = RustCoreService.sourceRebind(from, to);
+      if (raw == null || raw.startsWith('error:')) {
+        throw StateError('[AppState] sourceRebind failed: $raw');
+      }
+      final report = jsonDecode(raw) as Map<String, dynamic>;
+      final music = <SourceMusicFileMove>[
+        for (final m in (report['music_files'] as List? ?? const []))
+          (
+            fromSource: (m as Map)['from_source'] as String,
+            toSource: m['to_source'] as String,
+            remotePath: m['remote_path'] as String,
+          ),
+      ];
+      final manga = <SourceMangaFileMove>[
+        for (final m in (report['manga_files'] as List? ?? const []))
+          (
+            fromId: (m as Map)['from_id'] as String,
+            toId: m['to_id'] as String,
+            fromSource: m['from_source'] as String,
+            toSource: m['to_source'] as String,
+            remotePath: m['remote_path'] as String,
+          ),
+      ];
+      for (final m in music) {
+        await library.covers.moveThumb(
+          from: m.fromSource,
+          to: m.toSource,
+          remotePath: m.remotePath,
+        );
+      }
+      await cache.moveSourceFiles(music: music, manga: manga);
+      await library.refresh();
+      await mangaLibrary.reload();
+      await playlists.refresh();
+      await userFolders.reload();
+      settings.reloadMusicLibraryBackfillRoots();
+      return (report['tracks'] as int? ?? 0) +
+          (report['cue_slices'] as int? ?? 0) +
+          (report['mangas'] as int? ?? 0);
     });
   }
 

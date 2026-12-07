@@ -534,7 +534,6 @@ class LibraryService extends ChangeNotifier {
     // Tombstone first, so a sync that runs while we delete still learns about the
     // removal (and cannot pull the song back).
     await recordTombstone(track.sourceName, track.remotePath);
-    await _covers.deleteThumb(track.sourceName, track.remotePath);
     if (track.isCueVirtual && track.cueRemotePath != null) {
       // 逐条：只删这一片。整组一次性清空的话，兄弟片就再也拿不到墓碑，
       // 它们会在下一次从云端拉取时被旧 base 带回来。
@@ -557,6 +556,11 @@ class LibraryService extends ChangeNotifier {
       // Core returns a decimal count string (e.g. "5"), not a JSON array
       final remaining = int.tryParse(slicesJson.trim()) ?? 0;
       if (remaining == 0) {
+        // Slices share the album file's thumb; it goes with the last slice.
+        await _covers.deleteThumb(
+          track.sourceName,
+          track.effectiveAudioRemotePath,
+        );
         final albumResult = RustLibraryService.deleteCueAlbum(
           track.sourceName,
           cuePath,
@@ -566,6 +570,7 @@ class LibraryService extends ChangeNotifier {
         }
       }
     } else {
+      await _covers.deleteThumb(track.sourceName, track.remotePath);
       final result = RustLibraryService.deleteTrack(track.musicId);
       if (result != null && result.startsWith('error:')) {
         throw StateError('Rust library delete failed; sqflite fallback removed: $result');

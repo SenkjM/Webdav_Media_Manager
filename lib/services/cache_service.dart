@@ -25,6 +25,23 @@ import 'rust_core_service.dart';
 /// only the filesystem side: roots, derived paths, size accounting and the
 /// actual unlink calls. Every index mutation/read goes through the FFI, so
 /// there is exactly one authority and no Dart-side schema.
+/// A music file whose cover / cache stem moved to another source name
+/// (Core `MusicFileMove`).
+typedef SourceMusicFileMove = ({
+  String fromSource,
+  String toSource,
+  String remotePath,
+});
+
+/// A manga whose id / source moved (Core `MangaFileMove`).
+typedef SourceMangaFileMove = ({
+  String fromId,
+  String toId,
+  String fromSource,
+  String toSource,
+  String remotePath,
+});
+
 class CacheService extends ChangeNotifier {
   CacheService();
 
@@ -492,6 +509,71 @@ class CacheService extends ChangeNotifier {
       mangaFileForRemote(remotePath, sourceName: sourceName),
       CacheKind.manga,
     );
+  }
+
+  /// Rename cached files whose names derive from a file-source binding.
+  ///
+  /// Renaming a source (or moving a deleted source's entries onto another)
+  /// rehashes every name-derived stem, so the audio cache, manga archives,
+  /// manga covers and reader page dirs follow the rows here. An existing
+  /// destination file wins; the index rows move with the files.
+  Future<void> moveSourceFiles({
+    required List<SourceMusicFileMove> music,
+    required List<SourceMangaFileMove> manga,
+  }) async {
+    for (final m in music) {
+      await _moveCached(
+        fileForRemote(m.remotePath, sourceName: m.fromSource),
+        fileForRemote(m.remotePath, sourceName: m.toSource),
+        CacheKind.music,
+        remotePath: m.remotePath,
+      );
+    }
+    for (final m in manga) {
+      await _moveCached(
+        mangaFileForRemote(m.remotePath, sourceName: m.fromSource),
+        mangaFileForRemote(m.remotePath, sourceName: m.toSource),
+        CacheKind.manga,
+      );
+      if (m.fromId == m.toId) continue;
+      await _moveCached(
+        mangaCoverFile(m.fromId),
+        mangaCoverFile(m.toId),
+        CacheKind.manga,
+      );
+      try {
+        final from = await mangaPageDir(m.fromId);
+        final to = await mangaPageDir(m.toId);
+        if (await from.exists()) {
+          if (await to.exists()) {
+            await from.delete(recursive: true);
+          } else {
+            await from.rename(to.path);
+          }
+        }
+      } catch (_) {}
+    }
+    notifyListeners();
+  }
+
+  Future<void> _moveCached(
+    File from,
+    File to,
+    CacheKind kind, {
+    String? remotePath,
+  }) async {
+    if (from.path == to.path) return;
+    try {
+      if (!await from.exists()) return;
+      if (await to.exists()) {
+        await from.delete();
+      } else {
+        await to.parent.create(recursive: true);
+        await from.rename(to.path);
+      }
+      _deleteIndexRows([from.path]);
+      await _indexPut(to, kind, remotePath: remotePath);
+    } catch (_) {}
   }
 
   /// Record that a manga cover thumb was read.

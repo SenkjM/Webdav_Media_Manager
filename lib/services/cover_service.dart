@@ -57,6 +57,26 @@ class CoverService {
     return File(p.join(dir.path, coverFileName(sourceName, remotePath)));
   }
 
+  /// Move [remotePath]'s thumb from source name [from] to [to] (the stem
+  /// hashes the name). An existing destination thumb wins.
+  Future<void> moveThumb({
+    required String from,
+    required String to,
+    required String remotePath,
+  }) async {
+    try {
+      final src = await coverFile(from, remotePath);
+      if (!await src.exists()) return;
+      final dst = await coverFile(to, remotePath);
+      if (src.path == dst.path) return;
+      if (await dst.exists()) {
+        await src.delete();
+      } else {
+        await src.rename(dst.path);
+      }
+    } catch (_) {}
+  }
+
   /// Transcode/resize [bytes] to square JPEG and write under covers/.
   /// Uses [size] or [thumbSize] (Settings). Returns local path, or null if
   /// [bytes] could not be decoded.

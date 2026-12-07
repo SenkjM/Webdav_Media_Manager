@@ -1327,6 +1327,7 @@ class RustCoreService {
   static _OneStrToStrDart? _trackSearch;
   static _OneStrToStrDart? _trackDelete;
   static _OneStrToStrDart? _trackDeleteBySource;
+  static _TwoStrToOneStrDart? _sourceRebind;
   static _NoArgToStrDart?  _libraryClearAll;
   static _NoArgToStrDart?  _libraryClearIndex;
   static _OneStrToStrDart? _cueSliceDelete;
@@ -1377,6 +1378,9 @@ class RustCoreService {
         .asFunction();
     _trackDeleteBySource = lib
         .lookup<ffi.NativeFunction<_OneStrToStrNative>>('wdmm_track_delete_by_source')
+        .asFunction();
+    _sourceRebind = lib
+        .lookup<ffi.NativeFunction<_TwoStrToOneStrNative>>('wdmm_source_rebind')
         .asFunction();
     _libraryClearAll = lib
         .lookup<ffi.NativeFunction<_NoArgToStrNative>>('wdmm_library_clear_all')
@@ -1606,6 +1610,25 @@ class RustCoreService {
       return _readAndFreeString(_trackDeleteBySource!(ptr));
     } finally {
       calloc.free(ptr);
+    }
+  }
+
+  /// Move every library row bound to source name [from] onto [to] in one Core
+  /// transaction (`wdmm_source_rebind`). Returns the `SourceRebind` JSON
+  /// (row counts + the cover / cache files to rename) or `error:…`.
+  static String? sourceRebind(String from, String to) {
+    if (!_ensureSymbols()) return null;
+    if (_sourceRebind == null) {
+      _loadLibrarySymbolsSafe();
+      if (_sourceRebind == null) return null;
+    }
+    final a = from.toNativeUtf8();
+    final b = to.toNativeUtf8();
+    try {
+      return _readAndFreeString(_sourceRebind!(a, b));
+    } finally {
+      calloc.free(a);
+      calloc.free(b);
     }
   }
 

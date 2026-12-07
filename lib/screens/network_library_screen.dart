@@ -827,31 +827,35 @@ class _NetworkLibraryScreenState extends State<NetworkLibraryScreen> {
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                  child: Row(
+                  // 关闭不占按钮位：下滑 / 返回键 / 点遮罩都能关。
+                  // 第一行播放 + 下载，第二行整行刮削。
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          // 关闭不占按钮位：下滑 / 返回键 / 点遮罩都能关。
-                          onPressed: () => Navigator.pop(ctx, 'scrape'),
-                          icon: const Icon(Icons.travel_explore_outlined),
-                          label: Text(AppLocalizations.of(ctx)!.taskKindScan),
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: () => Navigator.pop(ctx, 'play'),
+                              icon: const Icon(Icons.play_arrow),
+                              label: Text(AppLocalizations.of(ctx)!.play),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: FilledButton.tonalIcon(
+                              onPressed: () => Navigator.pop(ctx, 'download'),
+                              icon: const Icon(Icons.download),
+                              label: Text(AppLocalizations.of(ctx)!.download),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: () => Navigator.pop(ctx, 'play'),
-                          icon: const Icon(Icons.play_arrow),
-                          label: Text(AppLocalizations.of(ctx)!.play),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: FilledButton.tonalIcon(
-                          onPressed: () => Navigator.pop(ctx, 'download'),
-                          icon: const Icon(Icons.download),
-                          label: Text(AppLocalizations.of(ctx)!.download),
-                        ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: () => Navigator.pop(ctx, 'scrape'),
+                        icon: const Icon(Icons.travel_explore_outlined),
+                        label: Text(AppLocalizations.of(ctx)!.taskKindScan),
                       ),
                     ],
                   ),

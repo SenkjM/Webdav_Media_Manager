@@ -247,7 +247,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String confirmDeleteServer(Object name) {
-    return '确定删除「$name」？其曲目会变成「未绑定源」，加回同名即可恢复。';
+    return '删除「$name」？可把它的音乐库和漫画库条目迁移到其他文件源、一并删除，或保留为「未绑定源」（加回同名即可恢复）。';
   }
 
   @override
@@ -522,7 +522,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String accountRenameContent(Object name) {
-    return '「$name」的曲目将变为「未绑定源」，改回原名即可恢复。\n仅改地址时请保持名称不变。';
+    return '「$name」的音乐库和漫画库条目按名称绑定。可把它们迁移到新名称，或一并删除。\n仅改地址时请保持名称不变。';
   }
 
   @override
@@ -5319,6 +5319,36 @@ class AppLocalizationsZh extends AppLocalizations {
   String cacheBudgetUpdated(Object mb) {
     return '缓存预算已设为 $mb MB，新投屏会话生效';
   }
+
+  @override
+  String get restoreCovers => '恢复封面';
+
+  @override
+  String get sourceEntriesMigrate => '迁移音乐库和漫画库相关条目';
+
+  @override
+  String get sourceEntriesDelete => '删除相关条目';
+
+  @override
+  String get sourceEntriesKeep => '仅删除文件源，保留条目';
+
+  @override
+  String get sourceEntriesPickTarget => '迁移到哪个文件源';
+
+  @override
+  String sourceEntriesMigrated(int count) {
+    return '已迁移 $count 个条目';
+  }
+
+  @override
+  String sourceEntriesDeleted(int count) {
+    return '已删除 $count 个条目';
+  }
+
+  @override
+  String sourceEntriesFailed(String error) {
+    return '处理相关条目失败：$error';
+  }
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -5563,7 +5593,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String confirmDeleteServer(Object name) {
-    return '確定刪除「$name」？其曲目會變成「未綁定源」，加回同名即可恢復。';
+    return '刪除「$name」？可將它的音樂庫和漫畫庫條目遷移到其他檔案源、一併刪除，或保留為「未綁定源」（加回同名即可恢復）。';
   }
 
   @override
@@ -5838,7 +5868,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String accountRenameContent(Object name) {
-    return '「$name」的曲目將變為「未綁定源」，改回原名即可恢復。\n僅修改位址時請保持名稱不變。';
+    return '「$name」的音樂庫和漫畫庫條目按名稱綁定。可將它們遷移到新名稱，或一併刪除。\n僅修改位址時請保持名稱不變。';
   }
 
   @override
@@ -10634,5 +10664,35 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   @override
   String cacheBudgetUpdated(Object mb) {
     return '快取預算已設為 $mb MB，新投放生效';
+  }
+
+  @override
+  String get restoreCovers => '恢復封面';
+
+  @override
+  String get sourceEntriesMigrate => '遷移音樂庫和漫畫庫相關條目';
+
+  @override
+  String get sourceEntriesDelete => '刪除相關條目';
+
+  @override
+  String get sourceEntriesKeep => '僅刪除檔案源，保留條目';
+
+  @override
+  String get sourceEntriesPickTarget => '遷移到哪個檔案源';
+
+  @override
+  String sourceEntriesMigrated(int count) {
+    return '已遷移 $count 個條目';
+  }
+
+  @override
+  String sourceEntriesDeleted(int count) {
+    return '已刪除 $count 個條目';
+  }
+
+  @override
+  String sourceEntriesFailed(String error) {
+    return '處理相關條目失敗：$error';
   }
 }

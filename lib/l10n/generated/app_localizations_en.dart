@@ -249,7 +249,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String confirmDeleteServer(Object name) {
-    return 'Delete “$name”? Its tracks will become unbound; adding the same name restores them.';
+    return 'Delete “$name”? Its music and manga entries can move to another source, be deleted, or stay unbound (adding the same name restores them).';
   }
 
   @override
@@ -531,7 +531,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String accountRenameContent(Object name) {
-    return 'Tracks from \"$name\" will become unbound. Restoring the old name can restore them.\nKeep the name unchanged when only changing the address.';
+    return 'Music and manga library entries of \"$name\" are bound by name. Move them to the new name, or delete them.\nKeep the name unchanged when only changing the address.';
   }
 
   @override
@@ -5575,5 +5575,35 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String cacheBudgetUpdated(Object mb) {
     return 'Budget set to $mb MB; applies to new casts';
+  }
+
+  @override
+  String get restoreCovers => 'Restore covers';
+
+  @override
+  String get sourceEntriesMigrate => 'Migrate related music & manga entries';
+
+  @override
+  String get sourceEntriesDelete => 'Delete related entries';
+
+  @override
+  String get sourceEntriesKeep => 'Delete the source only, keep entries';
+
+  @override
+  String get sourceEntriesPickTarget => 'Move entries to which source';
+
+  @override
+  String sourceEntriesMigrated(int count) {
+    return 'Moved $count entries';
+  }
+
+  @override
+  String sourceEntriesDeleted(int count) {
+    return 'Deleted $count entries';
+  }
+
+  @override
+  String sourceEntriesFailed(String error) {
+    return 'Failed to update related entries: $error';
   }
 }

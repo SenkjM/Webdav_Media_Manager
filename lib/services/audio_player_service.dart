@@ -1074,10 +1074,12 @@ class AudioPlayerService extends ChangeNotifier {
     String localPath, {
     required bool keepCoverBytes,
   }) async {
-    var thumb = _library.covers.thumbPath(track.sourceName, track.remotePath);
+    // CUE slices share their album file's thumb: key by the audio path.
+    final audio = track.effectiveAudioRemotePath;
+    var thumb = _library.covers.thumbPath(track.sourceName, audio);
     if (thumb == null) {
       await _library.covers.init();
-      thumb = _library.covers.thumbPath(track.sourceName, track.remotePath);
+      thumb = _library.covers.thumbPath(track.sourceName, audio);
     }
     try {
       return await _enqueueParse(
@@ -1095,10 +1097,12 @@ class AudioPlayerService extends ChangeNotifier {
 
   /// Write a thumb for a cover that came from the remote tag read.
   Future<void> _writeRemoteCover(TrackInfo track, Uint8List bytes) async {
-    var thumb = _library.covers.thumbPath(track.sourceName, track.remotePath);
+    // CUE slices share their album file's thumb: key by the audio path.
+    final audio = track.effectiveAudioRemotePath;
+    var thumb = _library.covers.thumbPath(track.sourceName, audio);
     if (thumb == null) {
       await _library.covers.init();
-      thumb = _library.covers.thumbPath(track.sourceName, track.remotePath);
+      thumb = _library.covers.thumbPath(track.sourceName, audio);
     }
     if (thumb == null) return;
     final written = await writeCoverThumbInWorker(

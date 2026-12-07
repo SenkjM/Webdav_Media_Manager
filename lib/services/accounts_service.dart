@@ -208,22 +208,23 @@ class AccountsService extends ChangeNotifier {
           remotePath = WebDavAccount.normalizeRemotePath(
             credentials['remote_dir'] as String? ?? '/',
           );
+          // Core is the source of truth: a restore that overwrote a same-name
+          // account must replace the mirrored secret, not only fill a gap.
           final password = credentials['password'] as String? ?? '';
           if (password.isNotEmpty) {
             final stored = await _secure.read(key: '$_kPassPrefix$id');
-            if (stored == null || stored.isEmpty) {
+            if (stored != password) {
               await _secure.write(key: '$_kPassPrefix$id', value: password);
             }
           }
         } else if (credentials.isNotEmpty) {
           // Cloud driver: mirror flat driver config if missing (drop nested source).
           final stored = await _secure.read(key: '$_kDriverCfgPrefix$id');
-          if (stored == null || stored.isEmpty) {
-            final flat = Map<String, dynamic>.from(credentials)..remove('source');
-            await _secure.write(
-              key: '$_kDriverCfgPrefix$id',
-              value: jsonEncode(flat),
-            );
+          final flat = jsonEncode(
+            Map<String, dynamic>.from(credentials)..remove('source'),
+          );
+          if (stored != flat) {
+            await _secure.write(key: '$_kDriverCfgPrefix$id', value: flat);
           }
         }
 
@@ -566,10 +567,8 @@ class AccountsService extends ChangeNotifier {
     Map<String, dynamic> accountJson, {
     String passphrase = '',
   }) async {
-    final id = accountJson['id'] as String?;
-    if (id == null || id.isEmpty) {
-      throw StateError(L10nHost.current.svcBackupAccountMissingId);
-    }
+    // Bound by name: a same-name local account is overwritten in place and
+    // keeps its device-local id; the backup's id (another device's) is ignored.
     final url = (accountJson['url'] as String? ?? '').trim().replaceAll(
       RegExp(r'/+$'),
       '',
@@ -596,18 +595,7 @@ class AccountsService extends ChangeNotifier {
     }
 
     final resolvedName = _resolvedName(name, url);
-    final clash = accountNamed(resolvedName, exceptId: id);
-    if (clash != null) {
-      final delResult = RustCoreService.accountDelete(clash.id);
-      if (delResult != null && delResult.startsWith('error:')) {
-        throw StateError(
-          '[AccountsService] Core delete of clashing account failed: $delResult',
-        );
-      }
-      await _secure.delete(key: '$_kPassPrefix${clash.id}');
-      await _secure.delete(key: '$_kDriverCfgPrefix${clash.id}');
-      _accounts.removeWhere((a) => a.id == clash.id);
-    }
+    final id = accountNamed(resolvedName)?.id ?? _uuid.v4();
 
     final account = WebDavAccount(
       id: id,
@@ -650,10 +638,18 @@ class AccountsService extends ChangeNotifier {
       if (providerType != 'webdav' && wdmmVfsSpec(providerType) == null) {
         continue;
       }
+      final url =
+          (m['url'] as String? ?? '').trim().replaceAll(RegExp(r'/+$'), '');
+      final name = _resolvedName(
+        m['name'] as String? ?? m['url'] as String? ?? '服务器',
+        url,
+      );
+      // Bound by name: overwrite the same-name local account (keeping its
+      // device-local id); the record's id, if any, is ignored.
       final account = WebDavAccount(
-        id: m['id'] as String,
-        name: m['name'] as String? ?? m['url'] as String? ?? '服务器',
-        url: (m['url'] as String? ?? '').trim().replaceAll(RegExp(r'/+$'), ''),
+        id: accountNamed(name)?.id ?? _uuid.v4(),
+        name: name,
+        url: url,
         username: m['username'] as String? ?? '',
         providerType: providerType,
         remotePath: m['remote_path'] as String? ?? '/',
@@ -726,12 +722,9 @@ class AccountsService extends ChangeNotifier {
       ..addAll(reloaded);
     await _collapseDuplicatesIfNeeded();
 
-    final active = json['activeAccountId'] as String?;
-    if (active != null && _accounts.any((a) => a.id == active)) {
-      _activeAccountId = active;
-    } else {
-      _activeAccountId = _accounts.isEmpty ? null : _accounts.first.id;
-    }
+    final active = accountNamed(json['activeAccountName'] as String? ?? '');
+    _activeAccountId =
+        active?.id ?? (_accounts.isEmpty ? null : _accounts.first.id);
     if (_activeAccountId == null) {
       RustCoreService.kvDelete(_kActiveAccount);
     } else {

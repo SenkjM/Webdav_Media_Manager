@@ -78,7 +78,7 @@
   "connectionSuccess": "Connection succeeded",
   "connectionFailed": "Connection failed",
   "deleteServer": "Delete server",
-  "confirmDeleteServer": "Delete “{name}”? Its tracks will become unbound; adding the same name restores them.",
+  "confirmDeleteServer": "Delete “{name}”? Its music and manga entries can move to another source, be deleted, or stay unbound (adding the same name restores them).",
   "audioStreamingTitle": "Audio streaming",
   "streamPlayback": "Stream playback",
   "streamPlaybackHint": "Stream uses temporary prefetch; local cache is preferred when present.",
@@ -174,7 +174,7 @@
   "accountChangeName": "Choose another name",
   "accountKeepName": "Use anyway",
   "accountRenameTitle": "Renaming changes the drive",
-  "accountRenameContent": "Tracks from \"{name}\" will become unbound. Restoring the old name can restore them.\nKeep the name unchanged when only changing the address.",
+  "accountRenameContent": "Music and manga library entries of \"{name}\" are bound by name. Move them to the new name, or delete them.\nKeep the name unchanged when only changing the address.",
   "accountConfirmChange": "Confirm change",
   "accountBindingHint": "Tracks bind by name + path; renaming is equivalent to changing the drive.",
   "manageAccounts": "Manage server accounts",
@@ -1789,5 +1789,13 @@
   "codecCapsCodecH264": "H.264",
   "codecCapsCodecHevc": "H.265 (HEVC)",
   "codecCapsCodecMpeg4": "MPEG-4",
-  "cacheBudgetUpdated": "Budget set to {mb} MB; applies to new casts"
+  "cacheBudgetUpdated": "Budget set to {mb} MB; applies to new casts",
+  "restoreCovers": "Restore covers",
+  "sourceEntriesMigrate": "Migrate related music & manga entries",
+  "sourceEntriesDelete": "Delete related entries",
+  "sourceEntriesKeep": "Delete the source only, keep entries",
+  "sourceEntriesPickTarget": "Move entries to which source",
+  "sourceEntriesMigrated": "Moved {count} entries",
+  "sourceEntriesDeleted": "Deleted {count} entries",
+  "sourceEntriesFailed": "Failed to update related entries: {error}"
 }
