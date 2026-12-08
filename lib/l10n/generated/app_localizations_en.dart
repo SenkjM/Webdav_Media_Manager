@@ -4463,14 +4463,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryModeManualHint =>
-      'Default. The library changes only from your actions; no auto scrape on open.';
+      'The library changes only from your actions; no auto scrape on open.';
 
   @override
   String get libraryModeAuto => 'Auto backfill';
 
   @override
   String get libraryModeAutoHint =>
-      'On play, always shallow-scrape the current track folder for missing library rows; optional bound-root filter. Download still follows play mode only.';
+      'Default. On play, always shallow-scrape the current track folder for missing library rows; optional bound-root filter. Download still follows play mode only.';
 
   @override
   String get libraryBackfillBindRoots => 'Bound paths';

@@ -4261,14 +4261,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get libraryModeManual => '手动管理';
 
   @override
-  String get libraryModeManualHint => '默认。库只因你的操作变化，不会在打开时自动刮削。';
+  String get libraryModeManualHint => '库只因你的操作变化，不会在打开时自动刮削。';
 
   @override
   String get libraryModeAuto => '自动补齐';
 
   @override
   String get libraryModeAutoHint =>
-      '起播时自动浅层刮削当前曲所在目录并入库缺失项；可选按绑定根过滤。下载仍只走播放模式。';
+      '默认。起播时自动浅层刮削当前曲所在目录并入库缺失项；可选按绑定根过滤。下载仍只走播放模式。';
 
   @override
   String get libraryBackfillBindRoots => '绑定路径';
@@ -9607,14 +9607,14 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get libraryModeManual => '手動管理';
 
   @override
-  String get libraryModeManualHint => '預設。庫只因你的操作變化，不會在開啟時自動刮削。';
+  String get libraryModeManualHint => '庫只因你的操作變化，不會在開啟時自動刮削。';
 
   @override
   String get libraryModeAuto => '自動補齊';
 
   @override
   String get libraryModeAutoHint =>
-      '起播時自動淺層刮削目前曲所在目錄並入庫缺失項；可選依綁定根過濾。下載仍只走播放模式。';
+      '預設。起播時自動淺層刮削目前曲所在目錄並入庫缺失項；可選依綁定根過濾。下載仍只走播放模式。';
 
   @override
   String get libraryBackfillBindRoots => '綁定路徑';

@@ -139,7 +139,7 @@ class SettingsService extends ChangeNotifier {
   static const _kMangaCreateMaxDepth = 'manga_create_max_depth';
   static const _kMangaCoverThumbSize = 'manga_cover_thumb_size';
 
-  /// Mutual library mode: false = 手动管理 (default); true = 自动补齐.
+  /// Mutual library mode: true = 自动补齐 (default); false = 手动管理.
   static const _kMusicLibraryAutoBackfill = 'music_library_auto_backfill';
 
   /// Queue "add" default: false = 插播 (play now), true = append to tail.
@@ -331,7 +331,7 @@ class SettingsService extends ChangeNotifier {
   bool _mangaCreateSubdirs = true;
   int _mangaCreateMaxDepth = 1;
   int _mangaCoverThumbSize = 500;
-  bool _musicLibraryAutoBackfill = false;
+  bool _musicLibraryAutoBackfill = true;
   bool _queueAddToEnd = false;
   bool _musicLibraryBackfillBindRoots = false;
   List<MusicLibraryBackfillRoot> _musicLibraryBackfillRoots = const [];
@@ -748,7 +748,7 @@ class SettingsService extends ChangeNotifier {
   /// 漫画封面缩略图边长。0 = 保持原图不缩放。默认 500。键 `manga_cover_thumb_size`。
   int get mangaCoverThumbSizePx => _mangaCoverThumbSize;
 
-  /// 自动补齐模式。默认关 = 手动管理。键 `music_library_auto_backfill`。
+  /// 自动补齐模式。默认开 = 自动补齐。键 `music_library_auto_backfill`。
   bool get musicLibraryAutoBackfill => _musicLibraryAutoBackfill;
 
   /// 队列页「添加」的默认位置：false = 插播（默认），true = 追加到末尾。
@@ -986,7 +986,7 @@ class SettingsService extends ChangeNotifier {
         allowMusicStreaming: true,
       );
     }
-    _musicDefaultStream = _readKvBool(_kMusicDefaultStream, false);
+    _musicDefaultStream = _readKvBool(_kMusicDefaultStream, true);
     if (_readKvString(_kMusicDefaultStream) == null &&
         _fileActions.music == FileAction.streamMusic) {
       _musicDefaultStream = true;
@@ -1082,7 +1082,7 @@ class SettingsService extends ChangeNotifier {
     );
     _mangaCoverThumbSize = _readKvInt(_kMangaCoverThumbSize, 500);
     _musicLibraryAutoBackfill =
-        _readKvBool(_kMusicLibraryAutoBackfill, false);
+        _readKvBool(_kMusicLibraryAutoBackfill, true);
     _queueAddToEnd = _readKvBool(_kQueueAddToEnd, false);
     // Legacy `music_library_backfill_on_open` ignored: play scrape is always
     // on while auto-backfill is enabled.
