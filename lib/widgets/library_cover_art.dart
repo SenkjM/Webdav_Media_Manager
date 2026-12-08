@@ -194,13 +194,15 @@ class _LibraryCoverArtState extends State<LibraryCoverArt> {
       return;
     }
 
-    final coverKey = widget.libraryRemotePath ?? widget.remotePath;
+    // The thumb is keyed by the audio file (CUE slices share their album
+    // file's thumb); the cover state belongs to the library row.
+    final rowKey = widget.libraryRemotePath ?? widget.remotePath;
     final localPath = cache
         .fileForRemote(widget.remotePath, sourceName: widget.sourceName)
         .path;
     final saved = await covers.ensureMusicCoverFile(
       sourceName: widget.sourceName,
-      remotePath: coverKey,
+      remotePath: widget.remotePath,
       fetchBytes: () async {
         final tags = await TagService().readFromFile(localPath);
         return tags.coverBytes;
@@ -209,7 +211,7 @@ class _LibraryCoverArtState extends State<LibraryCoverArt> {
     if (saved != null) {
       await library.setCoverState(
         sourceName: widget.sourceName,
-        remotePath: coverKey,
+        remotePath: rowKey,
         state: 2,
       );
     }
@@ -242,16 +244,16 @@ class _LibraryCoverArtState extends State<LibraryCoverArt> {
       final tags = await StreamCoverReader().extractTags(source);
       final bytes = tags?.coverBytes;
       if (bytes == null || bytes.isEmpty) return;
-      final coverKey = widget.libraryRemotePath ?? widget.remotePath;
+      // Thumb under the audio path, state on the library row (see above).
       final path = await library.covers.saveThumb(
         sourceName: widget.sourceName,
-        remotePath: coverKey,
+        remotePath: widget.remotePath,
         bytes: bytes,
       );
       if (path == null) return;
       await library.setCoverState(
         sourceName: widget.sourceName,
-        remotePath: coverKey,
+        remotePath: widget.libraryRemotePath ?? widget.remotePath,
         state: 2,
       );
       if (!mounted) return;

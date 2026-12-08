@@ -160,7 +160,7 @@ class VideoPlaybackService extends ChangeNotifier {
   }
 
   void setStreamArtUri(Uri? artUri) {
-    _handler.setStreamArtUri(artUri);
+    _handler.setArtUri(artUri);
   }
 
   void setStreamTags({

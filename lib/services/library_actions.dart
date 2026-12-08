@@ -449,6 +449,23 @@ Future<void> enqueueLibraryTrackDownload(
 }
 
 /// Add one or more library tracks to a playlist (Chinese UI).
+/// Multi-select 「恢复封面」: re-probe the covers of exactly [tracks].
+///
+/// Reuses the cover-refresh queue task with a selected-paths payload (one task
+/// per source); a CUE slice resolves to its backing audio file.
+Future<void> restoreLibraryTrackCovers(
+  BuildContext context,
+  List<LibraryTrack> tracks,
+) async {
+  if (tracks.isEmpty) return;
+  final l10n = AppLocalizations.of(context)!;
+  await context.read<QueueService>().enqueueCoverRefresh(
+    tracks,
+    onlyThese: true,
+  );
+  if (context.mounted) AppSnack.show(context, l10n.coverRefreshQueued);
+}
+
 Future<void> addTracksToPlaylist(
   BuildContext context,
   List<LibraryTrack> tracks,

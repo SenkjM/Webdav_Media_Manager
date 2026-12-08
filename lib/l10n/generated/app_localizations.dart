@@ -570,7 +570,7 @@ abstract class AppLocalizations {
   /// No description provided for @confirmDeleteServer.
   ///
   /// In zh, this message translates to:
-  /// **'确定删除「{name}」？其曲目会变成「未绑定源」，加回同名即可恢复。'**
+  /// **'删除「{name}」？可把它的音乐库和漫画库条目迁移到其他文件源、一并删除，或保留为「未绑定源」（加回同名即可恢复）。'**
   String confirmDeleteServer(Object name);
 
   /// No description provided for @audioStreamingTitle.
@@ -1062,7 +1062,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountRenameContent.
   ///
   /// In zh, this message translates to:
-  /// **'「{name}」的曲目将变为「未绑定源」，改回原名即可恢复。\n仅改地址时请保持名称不变。'**
+  /// **'「{name}」的音乐库和漫画库条目按名称绑定。可把它们迁移到新名称，或一并删除。\n仅改地址时请保持名称不变。'**
   String accountRenameContent(Object name);
 
   /// No description provided for @accountConfirmChange.
@@ -9483,6 +9483,54 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'缓存预算已设为 {mb} MB，新投屏会话生效'**
   String cacheBudgetUpdated(Object mb);
+
+  /// No description provided for @restoreCovers.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复封面'**
+  String get restoreCovers;
+
+  /// No description provided for @sourceEntriesMigrate.
+  ///
+  /// In zh, this message translates to:
+  /// **'迁移音乐库和漫画库相关条目'**
+  String get sourceEntriesMigrate;
+
+  /// No description provided for @sourceEntriesDelete.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除相关条目'**
+  String get sourceEntriesDelete;
+
+  /// No description provided for @sourceEntriesKeep.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅删除文件源，保留条目'**
+  String get sourceEntriesKeep;
+
+  /// No description provided for @sourceEntriesPickTarget.
+  ///
+  /// In zh, this message translates to:
+  /// **'迁移到哪个文件源'**
+  String get sourceEntriesPickTarget;
+
+  /// No description provided for @sourceEntriesMigrated.
+  ///
+  /// In zh, this message translates to:
+  /// **'已迁移 {count} 个条目'**
+  String sourceEntriesMigrated(int count);
+
+  /// No description provided for @sourceEntriesDeleted.
+  ///
+  /// In zh, this message translates to:
+  /// **'已删除 {count} 个条目'**
+  String sourceEntriesDeleted(int count);
+
+  /// No description provided for @sourceEntriesFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'处理相关条目失败：{error}'**
+  String sourceEntriesFailed(String error);
 }
 
 class _AppLocalizationsDelegate

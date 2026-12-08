@@ -760,11 +760,22 @@ class MusicAudioHandler extends BaseAudioHandler with SeekHandler {
     _notifLog('resumeVideoSession');
   }
 
-  /// Local or content URI the existing notification path can load.
-  void setStreamArtUri(Uri? artUri) {
+  /// Push a new cover onto the current system MediaItem, and onto the
+  /// matching music-queue entry when playing music.
+  void setArtUri(Uri? artUri) {
     final current = mediaItem.value;
-    if (current == null || _videoSource == null) return;
-    mediaItem.add(current.copyWith(artUri: artUri));
+    if (current == null) return;
+    if (_mode == AudioHandlerMode.video && _videoSource == null) return;
+    final updated = current.copyWith(artUri: artUri);
+    mediaItem.add(updated);
+    if (_mode == AudioHandlerMode.music) {
+      final q = List<MediaItem>.from(queue.value);
+      final i = q.indexWhere((m) => m.id == current.id);
+      if (i >= 0) {
+        q[i] = updated;
+        queue.add(q);
+      }
+    }
   }
 
   /// Update stream MediaItem title / artist / album / duration in place.

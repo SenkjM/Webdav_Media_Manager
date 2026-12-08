@@ -458,26 +458,39 @@ class QueueService extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Recover cover thumbnails, **one task per source account**.
   ///
-  /// Rust picks the candidates from the library, but a task's driver belongs to
-  /// its account, so accounts get their own task. Rows already recorded as
-  /// authoritatively coverless (`1`) cannot need art, so a source with nothing
-  /// else to probe is skipped rather than spawning an empty task.
+  /// A task's driver belongs to its account, so accounts get their own task.
+  ///
+  /// By default a task covers its whole source: Rust picks the candidates from
+  /// the library, and rows already recorded as authoritatively coverless (`1`)
+  /// cannot need art, so a source with nothing else to probe is skipped.
+  ///
+  /// With [onlyThese] (multi-select 「恢复封面」) the task's payload lists
+  /// exactly these files — a CUE slice resolves to its backing audio file,
+  /// whose thumb all its slices share — and Rust re-probes just those, whatever
+  /// their current state.
   Future<List<QueueTask>> enqueueCoverRefresh(
-    Iterable<LibraryTrack> tracks,
-  ) async {
-    final sources = <String>{};
+    Iterable<LibraryTrack> tracks, {
+    bool onlyThese = false,
+  }) async {
+    final bySource = <String, Set<String>>{};
     for (final track in tracks) {
-      if (track.coverState != 1) sources.add(track.sourceName);
+      if (!onlyThese && track.coverState == 1) continue;
+      (bySource[track.sourceName] ??= <String>{})
+          .add(track.effectiveAudioRemotePath);
     }
     final queued = <QueueTask>[];
-    for (final source in sources) {
+    for (final group in bySource.entries) {
+      final paths = group.value.toList()..sort();
       queued.add(
         await enqueue(
           kind: QueueTaskKind.coverRefresh,
-          sourceName: source,
-          remotePath: '/',
-          fileName: 'cover_refresh',
+          sourceName: group.key,
+          remotePath: onlyThese ? paths.first : '/',
+          fileName: onlyThese ? 'cover_refresh_selected' : 'cover_refresh',
           batchLabel: L10nHost.current.refreshCoversFromCloud,
+          payload: onlyThese ? [for (final p in paths) {'path': p}] : null,
+          unitsTotal: onlyThese ? paths.length : null,
+          dedupe: !onlyThese,
         ),
       );
     }

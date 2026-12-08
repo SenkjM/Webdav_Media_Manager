@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
-import '../models/webdav_account.dart';
 import '../utils/l10n_host.dart';
 import 'accounts_service.dart';
 import 'wdmm_vfs/driver_registry.dart';
@@ -135,7 +134,9 @@ class CredentialVaultService extends ChangeNotifier {
         }
         entries.add(
           VaultRecord(
-            id: a.id,
+            // Accounts bind by name across devices; the device-local id never
+            // leaves this device. The id field only keeps older readers happy.
+            id: a.name,
             name: a.name,
             providerType: a.providerType,
             remotePath: a.remotePath,
@@ -157,7 +158,7 @@ class CredentialVaultService extends ChangeNotifier {
       }
       entries.add(
         VaultRecord(
-          id: a.id,
+          id: a.name,
           name: a.name,
           providerType: 'webdav',
           url: a.url,
@@ -383,16 +384,12 @@ class CredentialVaultService extends ChangeNotifier {
         restored++;
       }
 
-      // Name is the logical identity; also accept id / url hits so re-pull
-      // updates the same mount instead of creating a same-name twin.
-      final existing = _accounts.accountById(entry.id) ??
-          (entry.name.trim().isEmpty
-              ? null
-              : _accounts.accountNamed(entry.name)) ??
-          _accounts.accounts.cast<WebDavAccount?>().firstWhere(
-            (a) => a?.url == entry.url && entry.url.trim().isNotEmpty,
-            orElse: () => null,
-          );
+      // The name is the only binding (an empty name falls back to the URL,
+      // like addAccount): a vault record overwrites the same-name local
+      // account. Its id, if any, is another device's handle and is ignored.
+      final existing = _accounts.accountNamed(
+        entry.name.trim().isEmpty ? entry.url : entry.name,
+      );
       if (existing == null) {
         await _accounts.addAccount(
           name: entry.name,
@@ -439,8 +436,8 @@ class CredentialVaultService extends ChangeNotifier {
     String passphrase,
   ) async {
     final raw = entry.driverConfig ?? const <String, dynamic>{};
+    // Bound by name; the record's id is another device's handle.
     final local =
-        (await _accounts.loadDriverConfig(entry.id)) ??
         (await _accounts.loadDriverConfigByName(entry.name)) ??
         const <String, dynamic>{};
     final merged = <String, dynamic>{...local};
@@ -468,10 +465,9 @@ class CredentialVaultService extends ChangeNotifier {
       );
     }
 
-    final existing = _accounts.accountById(entry.id) ??
-        (entry.name.trim().isEmpty
-            ? null
-            : _accounts.accountNamed(entry.name));
+    final existing = entry.name.trim().isEmpty
+        ? null
+        : _accounts.accountNamed(entry.name);
     if (existing == null) {
       final account = await _accounts.addAccount(
         name: entry.name,

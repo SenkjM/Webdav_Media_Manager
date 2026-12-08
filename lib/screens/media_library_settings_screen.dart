@@ -530,7 +530,10 @@ class _MediaLibrarySettingsScreenState
     if (dest == null || !context.mounted) return;
 
     await settings.addMusicLibraryBackfillRoot(
-      MusicLibraryBackfillRoot(accountId: dest.accountId, path: dest.path),
+      MusicLibraryBackfillRoot(
+        sourceName: accounts.nameForAccount(dest.accountId) ?? '',
+        path: dest.path,
+      ),
     );
   }
 

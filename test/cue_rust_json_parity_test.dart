@@ -163,12 +163,50 @@ void main() {
       'year': 2025,
       'genre': 'Jazz',
     };
-    // We can't call _rustJsonToTrack directly since it's private, but we can
-    // test that a real FFI decode (when available) would preserve these fields.
-    // The test remains pure-Dart by checking that the schema INCLUDES these keys.
-    expect(incoming.containsKey('album'), isTrue);
-    expect(incoming.containsKey('album_artist'), isTrue);
-    expect(incoming['album'], 'Roundtrip Album');
-    expect(incoming['album_artist'], 'Roundtrip Album Artist');
+    final decoded = RustLibraryService.rustJsonToTrackForTest(incoming);
+    expect(decoded, isNotNull);
+    expect(decoded!.musicId, 'test-id-002');
+    expect(decoded.sourceName, 'test-source');
+    expect(decoded.album, 'Roundtrip Album');
+    expect(decoded.albumArtist, 'Roundtrip Album Artist');
+    expect(decoded.isCueVirtual, isFalse);
+  });
+
+  test('rustJsonToTrack maps CUE projection fields', () {
+    final decoded = RustLibraryService.rustJsonToTrackForTest({
+      'id': 'slice-test-001',
+      'source_name': 'test-source',
+      'account_id': 'test-source',
+      'remote_path': '/path/album.flac#cue:1',
+      'file_name': 'track01.mp3',
+      'title': 'Track 1',
+      'artist': 'Track Artist',
+      'album': 'Test Album',
+      'album_artist': 'Album Artist',
+      'duration_ms': 240000,
+      'cue_id': 'cue-test',
+      'cue_remote_path': '/path/album.cue',
+      'cue_track_index': 1,
+      'audio_music_id': 'audio-test-001',
+      'audio_remote_path': '/path/album.flac',
+      'clip_start_ms': 0,
+      'clip_end_ms': 240000,
+      'bitrate': 320,
+      'sample_rate': 44100,
+      'cover_state': 2,
+      'cache_group_id': 'cache-grp-001',
+      'remote_missing': 0,
+    });
+    expect(decoded, isNotNull);
+    expect(decoded!.musicId, 'slice-test-001');
+    expect(decoded.sourceName, 'test-source');
+    expect(decoded.fileName, 'track01.mp3');
+    expect(decoded.cueRemotePath, '/path/album.cue');
+    expect(decoded.cueTrackIndex, 1);
+    expect(decoded.clipStartMs, 0);
+    expect(decoded.clipEndMs, 240000);
+    expect(decoded.audioRemotePath, '/path/album.flac');
+    expect(decoded.bitrate, 320);
+    expect(decoded.isCueVirtual, isTrue);
   });
 }

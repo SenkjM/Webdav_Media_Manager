@@ -1,24 +1,29 @@
 /// One network folder the music library may auto-scrape when auto-backfill is on.
+///
+/// Bound to the file source by its **name** (the library's only source
+/// binding), never by the device-local account id.
 class MusicLibraryBackfillRoot {
   const MusicLibraryBackfillRoot({
-    required this.accountId,
+    required this.sourceName,
     required this.path,
   });
 
-  final String accountId;
+  final String sourceName;
 
   /// Remote folder path (e.g. `/Music`). Always normalized with a leading `/`.
   final String path;
 
   Map<String, dynamic> toJson() => {
-        'accountId': accountId,
+        'sourceName': sourceName,
         'path': path,
       };
 
+  /// Reads `sourceName`. Core's schema-v22 migration rewrote stored roots
+  /// from the old `accountId` form; an entry without a name is unbound.
   factory MusicLibraryBackfillRoot.fromJson(Map<String, dynamic> json) {
     final rawPath = (json['path'] as String?)?.trim() ?? '/';
     return MusicLibraryBackfillRoot(
-      accountId: (json['accountId'] as String?)?.trim() ?? '',
+      sourceName: (json['sourceName'] as String?)?.trim() ?? '',
       path: _normalizePath(rawPath),
     );
   }
@@ -33,14 +38,14 @@ class MusicLibraryBackfillRoot {
   }
 
   /// Stable identity for prefs dedupe.
-  String get identityKey => '$accountId|$path';
+  String get identityKey => '$sourceName|$path';
 
   @override
   bool operator ==(Object other) =>
       other is MusicLibraryBackfillRoot &&
-      other.accountId == accountId &&
+      other.sourceName == sourceName &&
       other.path == path;
 
   @override
-  int get hashCode => Object.hash(accountId, path);
+  int get hashCode => Object.hash(sourceName, path);
 }

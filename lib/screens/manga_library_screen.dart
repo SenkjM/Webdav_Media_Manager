@@ -140,13 +140,16 @@ class _MangaLibraryScreenState extends State<MangaLibraryScreen> {
           ),
         ),
       ),
-      body: mangaLib.count == 0 && _query.trim().isEmpty
-          ? _MangaEmpty()
-          : switch (_segment) {
-              0 => _SeriesList(query: _query, viewMode: viewMode),
-              2 => _AuthorList(query: _query, viewMode: viewMode),
-              _ => _MangaList(query: _query, viewMode: viewMode),
-            },
+      body: RefreshIndicator(
+        onRefresh: () => context.read<MangaLibraryService>().reload(),
+        child: mangaLib.count == 0 && _query.trim().isEmpty
+            ? _MangaEmpty()
+            : switch (_segment) {
+                0 => _SeriesList(query: _query, viewMode: viewMode),
+                2 => _AuthorList(query: _query, viewMode: viewMode),
+                _ => _MangaList(query: _query, viewMode: viewMode),
+              },
+      ),
       floatingActionButton: _segment == 1
           ? FloatingActionButton(
               heroTag: 'manga_local_cbz_fab',
@@ -277,17 +280,25 @@ class _MangaLibraryScreenState extends State<MangaLibraryScreen> {
 class _MangaEmpty extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Text(
-          AppLocalizations.of(context)!.mangaLibraryEmptyGuide,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      children: [
+        SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.6,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                AppLocalizations.of(context)!.mangaLibraryEmptyGuide,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -329,6 +340,13 @@ class _MangaListState extends State<_MangaList> {
     _setSelection(_selection.exit());
   }
 
+  Future<void> _batchRestoreCovers() async {
+    final targets = _selectedMangas(context.read<MangaLibraryService>());
+    if (targets.isEmpty) return;
+    await _restoreMangaCoversFor(context, targets);
+    if (mounted) _setSelection(_selection.exit());
+  }
+
   Future<void> _batchDelete() async {
     final svc = context.read<MangaLibraryService>();
     final targets = _selectedMangas(svc);
@@ -367,6 +385,7 @@ class _MangaListState extends State<_MangaList> {
             onChange: _setSelection,
             onAssignSeries: _batchSetSeries,
             onClearCache: _batchClearCache,
+            onRestoreCovers: _batchRestoreCovers,
             onDelete: _batchDelete,
           ),
         Expanded(
@@ -1031,17 +1050,41 @@ Future<void> _enqueueMangaScrape(BuildContext context, Manga manga) async {
     AppSnack.show(context, l10n.mangaReaderUnboundSource);
     return;
   }
-  final queue = context.read<QueueService>();
-  await queue.enqueue(
-    kind: QueueTaskKind.mangaScrape,
-    sourceName: manga.sourceName,
-    remotePath: manga.remotePath,
-    fileName: manga.title,
-    mangaId: manga.id,
-  );
+  await _queueMangaScrape(context.read<QueueService>(), manga);
   if (context.mounted) {
     AppSnack.show(context, l10n.mangaScrapeQueued);
   }
+}
+
+Future<void> _queueMangaScrape(QueueService queue, Manga manga) =>
+    queue.enqueue(
+      kind: QueueTaskKind.mangaScrape,
+      sourceName: manga.sourceName,
+      remotePath: manga.remotePath,
+      fileName: manga.title,
+      mangaId: manga.id,
+    );
+
+/// 多选「恢复封面」：只为选中的漫画排刮削任务（刮削会重取封面）。
+Future<void> _restoreMangaCoversFor(
+  BuildContext context,
+  List<Manga> targets,
+) async {
+  final l10n = AppLocalizations.of(context)!;
+  final accounts = context.read<AccountsService>();
+  final queue = context.read<QueueService>();
+  final bound = [
+    for (final m in targets)
+      if (accounts.isSourceBound(m.sourceName)) m,
+  ];
+  if (bound.isEmpty) {
+    AppSnack.show(context, l10n.mangaReaderUnboundSource);
+    return;
+  }
+  for (final m in bound) {
+    await _queueMangaScrape(queue, m);
+  }
+  if (context.mounted) AppSnack.show(context, l10n.coverRefreshQueued);
 }
 
 /// Queue a whole-archive download; a large CBZ must not block the reader.
@@ -1265,6 +1308,7 @@ Widget _mangaSelectionToolbar(
   required ValueChanged<SelectionController> onChange,
   required VoidCallback onAssignSeries,
   required VoidCallback onClearCache,
+  required VoidCallback onRestoreCovers,
   required VoidCallback onDelete,
 }) {
   final l10n = AppLocalizations.of(context)!;
@@ -1293,6 +1337,11 @@ Widget _mangaSelectionToolbar(
         tooltip: l10n.mangaClearCache,
         onPressed: onClearCache,
         icon: const Icon(Icons.cleaning_services_outlined),
+      ),
+      IconButton(
+        tooltip: l10n.restoreCovers,
+        onPressed: onRestoreCovers,
+        icon: const Icon(Icons.image_outlined),
       ),
       IconButton(
         tooltip: l10n.destroyAction,
@@ -1650,6 +1699,13 @@ class _MangaDetailScreenState extends State<MangaDetailScreen> {
     _setSelection(_selection.exit());
   }
 
+  Future<void> _restoreCovers() async {
+    final targets = _targets;
+    if (targets.isEmpty) return;
+    await _restoreMangaCoversFor(context, targets);
+    if (mounted) _setSelection(_selection.exit());
+  }
+
   Future<void> _delete() async {
     final targets = _targets;
     if (targets.isEmpty) return;
@@ -1713,6 +1769,7 @@ class _MangaDetailScreenState extends State<MangaDetailScreen> {
                     onChange: _setSelection,
                     onAssignSeries: _assignSeries,
                     onClearCache: _clearCache,
+                    onRestoreCovers: _restoreCovers,
                     onDelete: _delete,
                   ),
                 Expanded(

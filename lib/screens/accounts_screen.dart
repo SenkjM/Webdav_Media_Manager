@@ -224,29 +224,55 @@ class _AccountsScreenState extends State<AccountsScreen> {
 
   Future<void> _delete(BuildContext context, WebDavAccount a) async {
     final l10n = AppLocalizations.of(context)!;
-    final ok = await showDialog<bool>(
+    final accounts = context.read<AccountsService>();
+    final others = [
+      for (final o in accounts.accounts)
+        if (o.id != a.id) o,
+    ];
+    // null = cancel; keep = delete the source and leave its entries unbound.
+    final choice = await showDialog<({_SourceEntriesAction? action})>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l10n.deleteServer),
         content: Text(
           l10n.confirmDeleteServer(localizedAccountName(l10n, a.name)),
         ),
-
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(l10n.delete),
+          _SourceEntriesActions(
+            onPick: (action) => Navigator.pop(ctx, (action: action)),
+            cancelLabel: l10n.cancel,
+            canMigrate: others.isNotEmpty,
+            keepLabel: l10n.sourceEntriesKeep,
+            onKeep: () => Navigator.pop(ctx, (action: null)),
           ),
         ],
       ),
     );
-    if (ok != true || !context.mounted) return;
-    await context.read<AccountsService>().deleteAccount(a.id);
-    await context.read<AppState>().registerAllAccounts();
+    if (choice == null || !context.mounted) return;
+    final action = choice.action;
+    String? target;
+    if (action == _SourceEntriesAction.migrate) {
+      target = await showDialog<String>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: Text(l10n.sourceEntriesPickTarget),
+          children: [
+            for (final o in others)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(ctx, o.name),
+                child: Text(localizedAccountName(l10n, o.name)),
+              ),
+          ],
+        ),
+      );
+      if (target == null || !context.mounted) return;
+    }
+    if (action != null) {
+      await _applySourceEntriesAction(context, action, from: a.name, to: target);
+      if (!context.mounted) return;
+    }
+    await accounts.deleteAccount(a.id);
+    if (context.mounted) await context.read<AppState>().registerAllAccounts();
   }
 
   Future<void> _editAccount(
@@ -311,6 +337,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
     );
 
     Map<String, dynamic>? cloudConfig;
+    // What to do with the old name's library entries after a rename.
+    _SourceEntriesAction? renameAction;
 
     /// 弹窗内的错误展示位：SnackBar 会被 AlertDialog 盖住（真机只露出一条边），
     /// 所以表单校验失败一律显示在弹窗内部。
@@ -345,8 +373,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
         // it by source_name); the auth username/URL are just credentials and
         // never rebind anything, so changing them must not prompt.
         final renamed = name != existing.name.trim();
-        if (renamed && !await _confirmRename(context, existing)) {
-          return false;
+        renameAction = null;
+        if (renamed) {
+          renameAction = await _confirmRename(context, existing);
+          if (renameAction == null) return false;
         }
       }
       if (isCloud) {
@@ -831,8 +861,44 @@ class _AccountsScreenState extends State<AccountsScreen> {
         capabilities: caps,
       );
     }
-    if (context.mounted) {
-      await context.read<AppState>().registerAllAccounts();
+    if (!context.mounted) return;
+    final app = context.read<AppState>();
+    await app.registerAllAccounts();
+    if (existing != null && renameAction != null && context.mounted) {
+      await _applySourceEntriesAction(
+        context,
+        renameAction!,
+        from: existing.name,
+        to: nameCtrl.text.trim(),
+      );
+    }
+  }
+
+  /// Runs [action] on [from]'s music and manga entries and reports the count.
+  ///
+  /// [to] is the target source for [_SourceEntriesAction.migrate].
+  Future<void> _applySourceEntriesAction(
+    BuildContext context,
+    _SourceEntriesAction action, {
+    required String from,
+    String? to,
+  }) async {
+    final l10n = AppLocalizations.of(context)!;
+    final app = context.read<AppState>();
+    try {
+      final message = switch (action) {
+        _SourceEntriesAction.migrate => l10n.sourceEntriesMigrated(
+          await app.migrateSourceEntries(from: from, to: to!),
+        ),
+        _SourceEntriesAction.delete => l10n.sourceEntriesDeleted(
+          await app.destroySourceEntries(from),
+        ),
+      };
+      if (context.mounted) AppSnack.show(context, message);
+    } catch (e) {
+      if (context.mounted) {
+        AppSnack.show(context, l10n.sourceEntriesFailed('$e'), error: true);
+      }
     }
   }
 
@@ -867,30 +933,27 @@ class _AccountsScreenState extends State<AccountsScreen> {
   }
 
   /// Warn that renaming the account changes what library rows point at.
-  Future<bool> _confirmRename(
+  ///
+  /// Returns what to do with the old name's entries, or null to cancel.
+  Future<_SourceEntriesAction?> _confirmRename(
     BuildContext context,
     WebDavAccount existing,
-  ) async {
+  ) {
     final l10n = AppLocalizations.of(context)!;
-    final ok = await showDialog<bool>(
+    return showDialog<_SourceEntriesAction>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
         title: Text(l10n.accountRenameTitle),
         content: Text(l10n.accountRenameContent(existing.name)),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(l10n.accountConfirmChange),
+          _SourceEntriesActions(
+            onPick: (action) => Navigator.pop(ctx, action),
+            cancelLabel: l10n.cancel,
           ),
         ],
       ),
     );
-    return ok == true;
   }
 }
 
@@ -949,6 +1012,60 @@ class _BindingHint extends StatelessWidget {
           fontSize: 12,
         ),
       ),
+    );
+  }
+}
+
+/// What happens to a source's music and manga entries on rename or delete.
+enum _SourceEntriesAction { migrate, delete }
+
+/// The stacked choice buttons shared by the rename and delete dialogs.
+class _SourceEntriesActions extends StatelessWidget {
+  const _SourceEntriesActions({
+    required this.onPick,
+    required this.cancelLabel,
+    this.canMigrate = true,
+    this.keepLabel,
+    this.onKeep,
+  });
+
+  final ValueChanged<_SourceEntriesAction> onPick;
+  final String cancelLabel;
+  final bool canMigrate;
+  final String? keepLabel;
+  final VoidCallback? onKeep;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (canMigrate) ...[
+          FilledButton(
+            onPressed: () => onPick(_SourceEntriesAction.migrate),
+            child: Text(l10n.sourceEntriesMigrate),
+          ),
+          const SizedBox(height: 8),
+        ],
+        FilledButton.tonal(
+          style: FilledButton.styleFrom(
+            foregroundColor: Theme.of(context).colorScheme.error,
+          ),
+          onPressed: () => onPick(_SourceEntriesAction.delete),
+          child: Text(l10n.sourceEntriesDelete),
+        ),
+        if (onKeep != null) ...[
+          const SizedBox(height: 8),
+          OutlinedButton(onPressed: onKeep, child: Text(keepLabel!)),
+        ],
+        const SizedBox(height: 8),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(cancelLabel),
+        ),
+      ],
     );
   }
 }
