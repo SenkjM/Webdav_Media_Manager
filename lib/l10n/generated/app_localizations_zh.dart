@@ -4679,6 +4679,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mangaDirectRead => '直接阅读';
 
   @override
+  String get mangaDownloadThenScrape => '下载后刮削';
+
+  @override
   String get mangaComicPreviewParsing => '正在解析封面与信息…';
 
   @override
@@ -10045,6 +10048,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get mangaDirectRead => '直接閱讀';
+
+  @override
+  String get mangaDownloadThenScrape => '下載後刮削';
 
   @override
   String get mangaComicPreviewParsing => '正在解析封面與資訊…';

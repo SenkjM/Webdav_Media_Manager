@@ -195,9 +195,16 @@ class _MangaComicPreviewBodyState extends State<_MangaComicPreviewBody> {
     final title = (_info?.title != null && _info!.title!.isNotEmpty)
         ? _info!.title!
         : _fallbackTitle;
-    final scrapeEnabled = _parseFinished;
+    // Scrape lights up only after a successful Range parse, or when the
+    // server refused Range (the button then reads 下载后刮削 and enqueues
+    // the whole-archive scrape). Any other preview failure keeps it gray.
+    final scrapeEnabled =
+        _rangeUnsupported || (_parseFinished && _error == null);
     // Pages from CD, or Range refused (reader offers full-cache).
     final directEnabled = _pagesReady || _rangeUnsupported;
+    final scrapeLabel = _rangeUnsupported
+        ? l10n.mangaDownloadThenScrape
+        : l10n.taskKindScan;
 
     return SafeArea(
       child: SizedBox(
@@ -310,7 +317,7 @@ class _MangaComicPreviewBodyState extends State<_MangaComicPreviewBody> {
                     child: FilledButton.tonalIcon(
                       onPressed: scrapeEnabled ? _popScrape : null,
                       icon: const Icon(Icons.travel_explore_outlined),
-                      label: Text(l10n.taskKindScan),
+                      label: Text(scrapeLabel),
                     ),
                   ),
                   const SizedBox(width: 8),

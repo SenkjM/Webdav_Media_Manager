@@ -4899,6 +4899,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mangaDirectRead => 'Read directly';
 
   @override
+  String get mangaDownloadThenScrape => 'Download and scrape';
+
+  @override
   String get mangaComicPreviewParsing => 'Parsing cover and info…';
 
   @override

@@ -8297,6 +8297,12 @@ abstract class AppLocalizations {
   /// **'直接阅读'**
   String get mangaDirectRead;
 
+  /// No description provided for @mangaDownloadThenScrape.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载后刮削'**
+  String get mangaDownloadThenScrape;
+
   /// No description provided for @mangaComicPreviewParsing.
   ///
   /// In zh, this message translates to:
