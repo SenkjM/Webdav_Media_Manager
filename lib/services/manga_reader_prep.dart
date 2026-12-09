@@ -206,7 +206,7 @@ class MangaReaderPrep {
               MangaPage(
                 mangaId: manga.id,
                 pageIndex: i,
-                relPath: imageEntries[i].name.replaceAll('\', '/'),
+                relPath: imageEntries[i].name.replaceAll('\\', '/'),
               ),
           ],
         );
