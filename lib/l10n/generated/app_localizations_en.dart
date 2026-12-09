@@ -4896,6 +4896,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mangaScrapeAction => 'Scrape metadata';
 
   @override
+  String get mangaDirectRead => 'Read directly';
+
+  @override
+  String get mangaComicPreviewParsing => 'Parsing cover and info…';
+
+  @override
+  String mangaComicPreviewFailed(String e) {
+    return 'Preview failed: $e';
+  }
+
+  @override
+  String get mangaFieldVolume => 'Volume';
+
+  @override
+  String get mangaFieldNumber => 'Number';
+
+  @override
+  String mangaPreviewPageCount(int count) {
+    return '$count pages';
+  }
+
+  @override
   String get folderMove => 'Move to…';
 
   @override

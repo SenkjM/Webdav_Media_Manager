@@ -8291,6 +8291,42 @@ abstract class AppLocalizations {
   /// **'刮削元数据'**
   String get mangaScrapeAction;
 
+  /// No description provided for @mangaDirectRead.
+  ///
+  /// In zh, this message translates to:
+  /// **'直接阅读'**
+  String get mangaDirectRead;
+
+  /// No description provided for @mangaComicPreviewParsing.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在解析封面与信息…'**
+  String get mangaComicPreviewParsing;
+
+  /// No description provided for @mangaComicPreviewFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'解析失败：{e}'**
+  String mangaComicPreviewFailed(String e);
+
+  /// No description provided for @mangaFieldVolume.
+  ///
+  /// In zh, this message translates to:
+  /// **'卷'**
+  String get mangaFieldVolume;
+
+  /// No description provided for @mangaFieldNumber.
+  ///
+  /// In zh, this message translates to:
+  /// **'话'**
+  String get mangaFieldNumber;
+
+  /// No description provided for @mangaPreviewPageCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 页'**
+  String mangaPreviewPageCount(int count);
+
   /// No description provided for @folderMove.
   ///
   /// In zh, this message translates to:

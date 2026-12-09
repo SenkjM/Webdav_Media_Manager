@@ -1559,6 +1559,26 @@
   },
   "mediaScanConfirmBodyFolder": "将对选中的位置递归扫描并刮削其中的曲目。执行期间可以继续使用其它页面。",
   "mangaScrapeAction": "刮削元数据",
+  "mangaDirectRead": "直接阅读",
+  "mangaComicPreviewParsing": "正在解析封面与信息…",
+  "mangaComicPreviewFailed": "解析失败：{e}",
+  "@mangaComicPreviewFailed": {
+    "placeholders": {
+      "e": {
+        "type": "String"
+      }
+    }
+  },
+  "mangaFieldVolume": "卷",
+  "mangaFieldNumber": "话",
+  "mangaPreviewPageCount": "{count} 页",
+  "@mangaPreviewPageCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "folderMove": "移动到…",
   "folderCopy": "复制到…",
   "folderMoveDone": "已移动",

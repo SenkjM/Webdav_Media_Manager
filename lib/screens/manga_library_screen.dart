@@ -1861,6 +1861,9 @@ Future<void> openMangaReader(
 
   /// Overrides [SettingsService.mangaReadMode] for this one open.
   bool? forceFullCache,
+
+  /// When false, open without writing pages/progress/cover into the manga library.
+  bool persistLibrary = true,
 }) async {
   final l10n = AppLocalizations.of(context)!;
   final accounts = context.read<AccountsService>();
@@ -1904,6 +1907,7 @@ Future<void> openMangaReader(
       mangaLib: mangaLib,
       cache: cache,
       forceFullCache: cacheFirst,
+      persistLibrary: persistLibrary,
     );
     if (!context.mounted) return;
     final rootNav = Navigator.of(context, rootNavigator: true);
@@ -1919,10 +1923,12 @@ Future<void> openMangaReader(
           pages: prepared.pages,
           initialIndex: prepared.initialIndex,
           title: prepared.manga.title,
-          mangaId: prepared.manga.id,
-          onPageChanged: (i) {
-            unawaited(mangaLib.setProgress(prepared.manga.id, i));
-          },
+          mangaId: persistLibrary ? prepared.manga.id : null,
+          onPageChanged: persistLibrary
+              ? (i) {
+                  unawaited(mangaLib.setProgress(prepared.manga.id, i));
+                }
+              : null,
         ),
       ),
     );
@@ -1958,7 +1964,12 @@ Future<void> openMangaReader(
       if (go == null) return;
       if (!go) await settings.setMangaReadMode(MangaReadMode.cache);
       if (context.mounted) {
-        await openMangaReader(context, manga, forceFullCache: true);
+        await openMangaReader(
+          context,
+          manga,
+          forceFullCache: true,
+          persistLibrary: persistLibrary,
+        );
       }
       return;
     }

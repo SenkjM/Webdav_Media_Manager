@@ -4676,6 +4676,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mangaScrapeAction => '刮削元数据';
 
   @override
+  String get mangaDirectRead => '直接阅读';
+
+  @override
+  String get mangaComicPreviewParsing => '正在解析封面与信息…';
+
+  @override
+  String mangaComicPreviewFailed(String e) {
+    return '解析失败：$e';
+  }
+
+  @override
+  String get mangaFieldVolume => '卷';
+
+  @override
+  String get mangaFieldNumber => '话';
+
+  @override
+  String mangaPreviewPageCount(int count) {
+    return '$count 页';
+  }
+
+  @override
   String get folderMove => '移动到…';
 
   @override
@@ -10020,6 +10042,28 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get mangaScrapeAction => '刮削中繼資料';
+
+  @override
+  String get mangaDirectRead => '直接閱讀';
+
+  @override
+  String get mangaComicPreviewParsing => '正在解析封面與資訊…';
+
+  @override
+  String mangaComicPreviewFailed(String e) {
+    return '解析失敗：$e';
+  }
+
+  @override
+  String get mangaFieldVolume => '卷';
+
+  @override
+  String get mangaFieldNumber => '話';
+
+  @override
+  String mangaPreviewPageCount(int count) {
+    return '$count 頁';
+  }
 
   @override
   String get folderMove => '移動到…';

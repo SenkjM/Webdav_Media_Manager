@@ -54,6 +54,9 @@ class MangaReaderPrep {
 
     /// When true, download whole CBZ into manga_cache (after Range refused).
     bool forceFullCache = false,
+
+    /// When false, skip writing page lists / relying on library rows (direct read).
+    bool persistLibrary = true,
   }) async {
     switch (manga.format) {
       case MangaFormat.images:
@@ -66,6 +69,7 @@ class MangaReaderPrep {
           mangaLib: mangaLib,
           cache: cache,
           forceFullCache: forceFullCache,
+          persistLibrary: persistLibrary,
         );
       case MangaFormat.cbr:
       case MangaFormat.pdf:
@@ -111,6 +115,7 @@ class MangaReaderPrep {
     required MangaLibraryService mangaLib,
     CacheService? cache,
     required bool forceFullCache,
+    required bool persistLibrary,
   }) async {
     // Prefer full local cache when present.
     final cached = cache?.mangaFileForRemote(
@@ -122,6 +127,7 @@ class MangaReaderPrep {
         manga: manga,
         archiveFile: cached,
         mangaLib: mangaLib,
+        persistLibrary: persistLibrary,
       );
     }
 
@@ -139,6 +145,7 @@ class MangaReaderPrep {
         manga: manga,
         archiveFile: archiveFile,
         mangaLib: mangaLib,
+        persistLibrary: persistLibrary,
       );
     }
 
@@ -155,6 +162,7 @@ class MangaReaderPrep {
         manga: manga,
         mangaLib: mangaLib,
         zip: zip,
+        persistLibrary: persistLibrary,
       );
     } on CbzRangeUnsupportedException catch (e) {
       throw MangaReaderPrepareException(
@@ -174,6 +182,7 @@ class MangaReaderPrep {
     required Manga manga,
     required MangaLibraryService mangaLib,
     required CbzRangeZip zip,
+    bool persistLibrary = true,
   }) async {
     final imageEntries = zip.imageEntries;
     if (imageEntries.isEmpty) {
@@ -184,22 +193,24 @@ class MangaReaderPrep {
 
     // Resolve the reading position *before* touching a single page: the page
     // the reader opens on is the only one worth blocking for.
-    final prog = await mangaLib.progressFor(manga.id);
+    final prog = persistLibrary ? await mangaLib.progressFor(manga.id) : null;
     final initial = (prog?.pageIndex ?? 0).clamp(0, total - 1);
 
-    final dbPages = await mangaLib.pagesFor(manga.id);
-    if (dbPages.isEmpty) {
-      await mangaLib.replacePages(
-        manga.id,
-        pages: [
-          for (var i = 0; i < total; i++)
-            MangaPage(
-              mangaId: manga.id,
-              pageIndex: i,
-              relPath: imageEntries[i].name.replaceAll('\\', '/'),
-            ),
-        ],
-      );
+    if (persistLibrary) {
+      final dbPages = await mangaLib.pagesFor(manga.id);
+      if (dbPages.isEmpty) {
+        await mangaLib.replacePages(
+          manga.id,
+          pages: [
+            for (var i = 0; i < total; i++)
+              MangaPage(
+                mangaId: manga.id,
+                pageIndex: i,
+                relPath: imageEntries[i].name.replaceAll('\', '/'),
+              ),
+          ],
+        );
+      }
     }
 
     final outDir = await _mangaPageDir(manga.id);
@@ -272,10 +283,16 @@ class MangaReaderPrep {
     required Manga manga,
     required File archiveFile,
     required MangaLibraryService mangaLib,
+    bool persistLibrary = true,
   }) async {
     final zip = CbzRangeZip(file: archiveFile);
     await zip.open();
-    return _prepareCbzWithZip(manga: manga, mangaLib: mangaLib, zip: zip);
+    return _prepareCbzWithZip(
+      manga: manga,
+      mangaLib: mangaLib,
+      zip: zip,
+      persistLibrary: persistLibrary,
+    );
   }
 
   static Future<File> _downloadFullCbz({

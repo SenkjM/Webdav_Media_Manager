@@ -25,6 +25,7 @@ import '../services/queue_service.dart';
 import '../services/library_actions.dart';
 import '../services/settings_service.dart';
 import '../services/manga_library_service.dart';
+import '../services/manga_cover_writer.dart';
 import '../services/platform_export_service.dart';
 import '../services/dlna_cast_service.dart';
 import '../utils/app_snack.dart';
@@ -37,8 +38,10 @@ import '../utils/track_identity.dart';
 import '../utils/audio_extensions.dart';
 import '../utils/back_handler_registry.dart';
 import '../utils/selection_controller.dart';
+import '../utils/cbz_range_zip.dart';
 import '../utils/cue_sheet.dart';
 import '../widgets/app_bottom_sheet.dart';
+import '../widgets/manga_comic_preview_sheet.dart';
 import '../widgets/manga_ingest_confirm_sheet.dart';
 import '../widgets/marquee_text.dart';
 import '../widgets/selection_toolbar.dart';
@@ -2309,9 +2312,7 @@ class _NetworkLibraryScreenState extends State<NetworkLibraryScreen> {
     final l10n = AppLocalizations.of(context)!;
     final mangaLib = context.read<MangaLibraryService>();
 
-    // Already imported: this tap is an open, not a second import. Going through
-    // the sheet again would queue another scrape for a row that is already
-    // there.
+    // Already imported: this tap is an open, not a second import.
     final existing = mangaLib.mangaById(
       mangaIdForRemote(sourceName, normalizeRemotePath(item.path)),
     );
@@ -2320,29 +2321,53 @@ class _NetworkLibraryScreenState extends State<NetworkLibraryScreen> {
       return;
     }
 
-    final draft = MangaLibraryService.draftForComicFile(
-      sourceName: sourceName,
+    // Not in library: CUE-like preview with Range parse, then scrape or
+    // direct-read. Batch / multi-select keep enqueueing manga_scrape.
+    final preview = await showMangaComicPreviewSheet(
+      context: context,
+      accountId: accountId,
       remotePath: item.path,
       fileName: item.name,
     );
-    final confirmed = await showMangaIngestConfirmSheet(context, draft: draft);
-    if (confirmed == null || !mounted) return;
+    if (preview == null || !mounted) return;
+
     try {
-      final queue = context.read<QueueService>();
-      final created = await mangaLib.upsertFromDraft(confirmed);
-      // Same as the batch scan: queue the ComicInfo + cover scrape.
-      await queue.enqueue(
-        kind: QueueTaskKind.mangaScrape,
-        sourceName: sourceName,
-        remotePath: item.path,
-        fileName: item.name,
-        mangaId: created.id,
-      );
-      // The read mode says how this book will be opened, so start the archive
-      // download now rather than making the first open wait for all of it.
-      await _queueMangaCacheIfNeeded(created, accountId: accountId);
-      if (!mounted) return;
-      AppSnack.show(context, l10n.mangaIngestDone);
+      switch (preview.action) {
+        case MangaComicPreviewAction.directRead:
+          await _directReadComic(
+            item: item,
+            accountId: accountId,
+            sourceName: sourceName,
+            preview: preview,
+          );
+          return;
+        case MangaComicPreviewAction.scrape:
+          await _commitParsedComicIngest(
+            item: item,
+            accountId: accountId,
+            sourceName: sourceName,
+            preview: preview,
+          );
+          return;
+        case MangaComicPreviewAction.scrapeFallback:
+          final draft = MangaLibraryService.draftForComicFile(
+            sourceName: sourceName,
+            remotePath: item.path,
+            fileName: item.name,
+          );
+          final created = await mangaLib.upsertFromDraft(draft);
+          await context.read<QueueService>().enqueue(
+            kind: QueueTaskKind.mangaScrape,
+            sourceName: sourceName,
+            remotePath: item.path,
+            fileName: item.name,
+            mangaId: created.id,
+          );
+          await _queueMangaCacheIfNeeded(created, accountId: accountId);
+          if (!mounted) return;
+          AppSnack.show(context, l10n.mangaScrapeQueued);
+          return;
+      }
     } catch (e) {
       if (!mounted) return;
       AppSnack.error(
@@ -2350,6 +2375,86 @@ class _NetworkLibraryScreenState extends State<NetworkLibraryScreen> {
         QueueService.describeError(e.toString(), l10n),
       );
     }
+  }
+
+  /// Write Range-parsed ComicInfo / pages / cover into the manga library.
+  /// Does not enqueue `manga_scrape`.
+  Future<void> _commitParsedComicIngest({
+    required WebDavItem item,
+    required String accountId,
+    required String sourceName,
+    required MangaComicPreviewResult preview,
+  }) async {
+    final l10n = AppLocalizations.of(context)!;
+    final mangaLib = context.read<MangaLibraryService>();
+    final settings = context.read<SettingsService>();
+    final cache = context.read<CacheService>();
+
+    final stem = item.name.contains('.')
+        ? item.name.substring(0, item.name.lastIndexOf('.'))
+        : item.name;
+    final info = preview.info;
+    final draft = MangaIngestDraft(
+      sourceName: sourceName,
+      remotePath: normalizeRemotePath(item.path),
+      title: (info?.title != null && info!.title!.trim().isNotEmpty)
+          ? info.title!.trim()
+          : stem,
+      author: info?.writer,
+      seriesTitle: info?.series,
+      volume: info?.volume,
+      chapterNumber: info?.number,
+      format: mangaFormatForFileName(item.name),
+      pageRelPaths: preview.imageEntryNames,
+      coverRelpath: preview.imageEntryNames.isEmpty
+          ? null
+          : preview.imageEntryNames.first,
+    );
+    final created = await mangaLib.upsertFromDraft(draft);
+    if (preview.coverBytes != null && preview.coverBytes!.isNotEmpty) {
+      final wrote = await writeMangaCoverThumb(
+        cache: cache,
+        mangaId: created.id,
+        bytes: preview.coverBytes!,
+        thumbSize: settings.mangaCoverThumbSizePx,
+      );
+      if (wrote) {
+        await mangaLib.setCoverState(created.id, 2);
+      }
+    }
+    await _queueMangaCacheIfNeeded(created, accountId: accountId);
+    if (!mounted) return;
+    AppSnack.show(context, l10n.mangaIngestDone);
+  }
+
+  /// Open the reader for a CBZ that is not in the manga library.
+  Future<void> _directReadComic({
+    required WebDavItem item,
+    required String accountId,
+    required String sourceName,
+    required MangaComicPreviewResult preview,
+  }) async {
+    final stem = item.name.contains('.')
+        ? item.name.substring(0, item.name.lastIndexOf('.'))
+        : item.name;
+    final info = preview.info;
+    final manga = Manga(
+      id: mangaIdForRemote(sourceName, normalizeRemotePath(item.path)),
+      sourceName: sourceName,
+      remotePath: normalizeRemotePath(item.path),
+      title: (info?.title != null && info!.title!.trim().isNotEmpty)
+          ? info.title!.trim()
+          : stem,
+      author: info?.writer,
+      series: info?.series,
+      volume: info?.volume,
+      chapterNumber: info?.number,
+      pageCount: preview.imageEntryNames.length,
+      format: MangaFormat.cbz,
+      updatedAt: DateTime.now(),
+    );
+    if (!mounted) return;
+    await openMangaReader(context, manga, persistLibrary: false);
   }
 
   /// Opens an already imported book the way the read mode asks for.
